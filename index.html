@@ -345,20 +345,24 @@ function step(k){if(!reviewing||!RV.need)return;if(k>=RV.pos.length){RV.need=fal
  $('prog').textContent='正在分析… '+Math.round(k/RV.pos.length*100)+'%';
  ask(RV.pos[k],5,700,function(r){RV.res[k]=r;if(k>0)judge(k-1);step(k+1);},RV.moves.slice(0,k),RV.moves[k]);}
 function scoreOf(k){var r=RV.res[k],s=RV.pos[k].side;if(!r)return 0;if(RV.draw&&k===RV.pos.length-1)return 0;return s*(r.list.length?r.list[0].v:r.end);}
-function sacrifice(k){var m=RV.moves[k],a=Math.abs(m.p);if(a<2||a>5||m.pr)return false;var q=clone(RV.pos[k+1]);
- var caps=legal(q).filter(function(x){return x.t===m.t;});if(!caps.length)return false;
- var low=Math.min.apply(null,caps.map(function(x){return VAL[Math.abs(x.p)]||1e4;}));var u=make(q,caps[0]);var def=legal(q).some(function(x){return x.t===m.t;});unmake(q,caps[0],u);
- var gain=m.c?VAL[Math.abs(m.c)]:0;return(!def&&VAL[a]-gain>=200)||(VAL[a]-gain-low>=150);}
+// does the move offer material: the moved piece, or another one that could have been saved
+function sacrifice(pos,m){var q=clone(pos),gain=m.c?VAL[Math.abs(m.c)]:0,a=Math.abs(m.p),side=q.side,offer=0;make(q,m);
+ if(a>=2&&a<=5&&!m.pr)offer=see(q,m.t)-gain;
+ for(var s=0;s<120;s++){if(s&136||s===m.t)continue;var v=q.b[s]*side;if(v<2||v>5)continue;var lose=see(q,s)-gain;
+  if(lose>offer&&lose>=150){var was=clone(pos);var safe=legal(was).some(function(x){if(x.f!==s)return false;var u=make(was,x),ok=see(was,x.t)-(VAL[Math.abs(x.c)]||0)<=50;unmake(was,x,u);return ok;});if(safe)offer=lose;}}
+ return offer>=150;}
+// one grading rule for the review and the analysis board
+function grade(pos,m,prev,list,after,top){var before=winp(list[0].v),loss=top?0:Math.max(0,before-after),c;
+ if(loss<3&&after>=40&&before<97&&sacrifice(pos,m))c='brilliant';
+ else if(top&&list.length>1&&before-winp(list[1].v)>=8&&!(prev&&m.c&&prev.t===m.t))c='great';
+ else if(top)c='best';else if(loss<2)c='excellent';else if(loss<5)c='good';else if(loss<10)c='inaccuracy';else if(loss<20)c='mistake';else c='blunder';
+ return{c:c,loss:loss};}
 function judge(k){var r=RV.res[k],m=RV.moves[k],s=RV.pos[k].side,L=r.list;
  var played=L.filter(function(x){return x.f===m.f&&x.t===m.t&&x.pr===m.pr;})[0];
- var before=winp(L[0].v),after=winp(s*scoreOf(k+1)),top=played&&played.v>=L[0].v-5;
- var loss=top?0:Math.max(0,before-after),c;
+ var after=winp(s*scoreOf(k+1)),top=!!played&&played.v>=L[0].v-10;
+ var g=grade(RV.pos[k],m,RV.moves[k-1],L,after,top),c=g.c,loss=g.loss;
  if(k<RV.book){c='book';loss=0;}
- else if(loss<2&&after>=45&&before<95&&sacrifice(k))c='brilliant';
- else if(top&&L.length>1&&before-winp(L[1].v)>=12&&!m.c)c='great';
- else if(top)c='best';else if(loss<2)c='excellent';else if(loss<5)c='good';else if(loss<10)c='inaccuracy';
- else if(k>0&&(RV.cls[k-1]==='mistake'||RV.cls[k-1]==='blunder')&&after>=40)c='miss';
- else if(loss<20)c='mistake';else c='blunder';
+ else if((c==='mistake'||c==='blunder'||c==='inaccuracy')&&loss>=10&&k>0&&(RV.cls[k-1]==='mistake'||RV.cls[k-1]==='blunder')&&after>=40)c='miss';
  RV.cls[k]=c;RV.acc[k]=Math.max(0,Math.min(100,103.1668*Math.exp(-.04354*loss)-3.1669));}
 function who(side){return side===human?'你':'机器人';}
 function sum(){var out='<table><tr><th></th><th>白（'+who(1)+'）</th><th>黑（'+who(-1)+'）</th></tr><tr class="acc"><td>准确率</td>';
@@ -392,9 +396,9 @@ function threats(pos){var q=clone(pos),red='#e5484d';
 function arrows(pos,best){return(OPT.thr?threats(pos):[]).concat(OPT.sug&&best?[{f:best.f,t:best.t}]:[]);}
 // grade a move made on the analysis board from the evaluations before and after it
 function feedback(F){var i=F.i,A=F.cache[i-1],B=F.cache[i];if(!i||!A||!B||!A.list.length)return null;
- var m=F.moves[i-1],top=A.list[0],before=winp(top.v),after=winp(B.list.length?-B.list[0].v:-B.end),loss=Math.max(0,before-after),c;
- if(top.f===m.f&&top.t===m.t&&top.pr===m.pr)c='best';else c=loss<2?'excellent':loss<5?'good':loss<10?'inaccuracy':loss<20?'mistake':'blunder';
- return{c:c,m:m,best:c==='best'?null:full(clone(F.pos[i-1]),top)};}
+ var m=F.moves[i-1],t=A.list[0],after=winp(B.list.length?-B.list[0].v:-B.end),top=t.f===m.f&&t.t===m.t&&t.pr===m.pr;
+ var c=grade(F.pos[i-1],m,F.moves[i-2],A.list,after,top).c;
+ return{c:c,m:m,best:top||c==='brilliant'?null:full(clone(F.pos[i-1]),t)};}
 function show(){if(!RV)return;var F=RV.free;
  $('rvtitle').textContent=F?'分析棋盘':'游戏回顾';$('mode').textContent=F?'回到回顾':'打开分析';
  $('summary').hidden=!!F||RV.need;$('graph').hidden=!!F||RV.need;$('lines').hidden=!F;$('prog').textContent='';$('key').hidden=!!F||RV.need;
