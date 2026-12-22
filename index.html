@@ -54,6 +54,7 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px}
 #graph svg{display:block;width:100%;height:70px;border-radius:6px;cursor:pointer}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{padding:3px 0;text-align:center;font-weight:500}td:first-child{text-align:left}tr.acc td{font-weight:800;font-size:18px}
 .dim{color:var(--mute);font-size:12px}#prog{text-align:center;font-weight:600}#prog:empty{display:none}
+.set input[type=checkbox]{width:22px;height:22px;accent-color:var(--accent);flex:none}#cfgp label{padding:6px 0;cursor:pointer}.key{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:8px}
 </style>
 </head>
 <body>
@@ -80,6 +81,12 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,t
 <div class="wrap"><div id="rboard" class="grid"></div><svg id="arrow" viewBox="0 0 8 8"></svg></div>
 <div id="promo2" class="bar" hidden></div>
 <div class="bar"><button class="btn" id="first" aria-label="开头">⏮︎</button><button class="btn" id="prev" aria-label="上一步">◀︎</button><button class="btn main" id="next" aria-label="下一步">▶︎</button><button class="btn" id="end" aria-label="结尾">⏭︎</button></div>
+<button class="btn" id="cfg" aria-expanded="false">⚙︎ 设置</button>
+<section class="set" id="cfgp" hidden>
+<label><span><i class="key" style="background:#f2a623"></i>建议箭头（最好的走法）</span><input type="checkbox" id="o-sug"></label>
+<label><span><i class="key" style="background:#e5484d"></i>威胁箭头（对方下一步想做什么）</span><input type="checkbox" id="o-thr"></label>
+<label><span><i class="key" style="background:#81b64c"></i>走法反馈（每步的评价）</span><input type="checkbox" id="o-fb"></label>
+</section>
 <div id="msg" aria-live="polite"></div>
 <div id="lines"></div>
 <button class="btn" id="key">下一个关键步</button>
@@ -367,38 +374,62 @@ function rboard(q,last,arrow,badge){var B=$('rboard'),h='';var targets=RV.free&&
   if(targets.some(function(m){return m.t===s;}))c+=v?' cap':' dot';e.className=c;e.setAttribute('data-s',sqn(s));e.setAttribute('aria-label',sqn(s));
   e.innerHTML=(v?svg(v):'')+((n&7)===0?'<i class="r">'+sqn(s)[1]+'</i>':'')+(n>=56?'<i class="f">'+sqn(s)[0]+'</i>':'')+(badge&&last&&last.t===s?'<em style="background:'+CLS[badge][2]+'">'+CLS[badge][1]+'</em>':'');
   e.onclick=rtap.bind(null,s);B.appendChild(e);}
- var a='';if(arrow){var xy=function(s){var c=s&7,r=s>>4;if(RV.flip){c=7-c;r=7-r;}return[c+.5,r+.5];},f=xy(arrow.f),t=xy(arrow.t),dx=t[0]-f[0],dy=t[1]-f[1],d=Math.hypot(dx,dy);dx/=d;dy/=d;var bx=t[0]-dx*.45,by=t[1]-dy*.45;
-  a='<g fill="#f2a623" stroke="#f2a623" opacity=".85"><line x1="'+f[0]+'" y1="'+f[1]+'" x2="'+bx+'" y2="'+by+'" stroke-width=".18"/><path stroke="none" d="M'+t[0]+' '+t[1]+'L'+(bx-dy*.3)+' '+(by+dx*.3)+'L'+(bx+dy*.3)+' '+(by-dx*.3)+'z"/></g>';}
- $('arrow').innerHTML=a;}
+ $('arrow').innerHTML=(arrow||[]).map(function(m){var xy=function(s){var c=s&7,r=s>>4;if(RV.flip){c=7-c;r=7-r;}return[c+.5,r+.5];},f=xy(m.f),t=xy(m.t),dx=t[0]-f[0],dy=t[1]-f[1],d=Math.hypot(dx,dy);dx/=d;dy/=d;var bx=t[0]-dx*.45,by=t[1]-dy*.45,col=m.col||'#f2a623';
+  return '<g fill="'+col+'" stroke="'+col+'" opacity=".82"><line x1="'+f[0]+'" y1="'+f[1]+'" x2="'+bx+'" y2="'+by+'" stroke-width="'+(m.col?.13:.19)+'"/><path stroke="none" d="M'+t[0]+' '+t[1]+'L'+(bx-dy*.3)+' '+(by+dx*.3)+'L'+(bx+dy*.3)+' '+(by-dx*.3)+'z"/></g>';}).join('');}
 function bar(w){$('fill').style.width=winp(w)+'%';$('evnum').textContent=evtext(w);}
+var OPT={sug:true,thr:false,fb:true};
+try{Object.assign(OPT,JSON.parse(localStorage.getItem('chessSet')||'{}'));}catch(e){}
+// material the side to move can win by capturing on square t
+function see(q,t){var c=legal(q).filter(function(m){return m.t===t;});if(!c.length)return 0;c.sort(function(a,b){return VAL[Math.abs(a.p)]-VAL[Math.abs(b.p)];});
+ var m=c[0],u=make(q,m),v=(VAL[Math.abs(m.c)]||0)-see(q,t);unmake(q,m,u);return Math.max(0,v);}
+function threats(pos){var q=clone(pos),red='#e5484d';
+ if(inCheck(q,q.side)){var k=q.side>0?q.k.w:q.k.bl;q.side=-q.side;q.ep=-1;return gen(q).filter(function(m){return m.t===k;}).map(function(m){return{f:m.f,t:m.t,col:red};});}
+ q.side=-q.side;q.ep=-1;var found={};
+ legal(q).forEach(function(m){var gain=0,u=make(q,m);
+  if(inCheck(q,q.side)&&!legal(q).length)gain=1e5;else if(m.c)gain=VAL[Math.abs(m.c)]-see(q,m.t);
+  unmake(q,m,u);if(gain>=90&&(!found[m.t]||gain>found[m.t].g))found[m.t]={f:m.f,t:m.t,g:gain,col:red};});
+ return Object.keys(found).map(function(k){return found[k];}).sort(function(a,b){return b.g-a.g;}).slice(0,3);}
+function arrows(pos,best){return(OPT.thr?threats(pos):[]).concat(OPT.sug&&best?[{f:best.f,t:best.t}]:[]);}
+// grade a move made on the analysis board from the evaluations before and after it
+function feedback(F){var i=F.i,A=F.cache[i-1],B=F.cache[i];if(!i||!A||!B||!A.list.length)return null;
+ var m=F.moves[i-1],top=A.list[0],before=winp(top.v),after=winp(B.list.length?-B.list[0].v:-B.end),loss=Math.max(0,before-after),c;
+ if(top.f===m.f&&top.t===m.t&&top.pr===m.pr)c='best';else c=loss<2?'excellent':loss<5?'good':loss<10?'inaccuracy':loss<20?'mistake':'blunder';
+ return{c:c,m:m,best:c==='best'?null:full(clone(F.pos[i-1]),top)};}
 function show(){if(!RV)return;var F=RV.free;
  $('rvtitle').textContent=F?'分析棋盘':'游戏回顾';$('mode').textContent=F?'回到回顾':'打开分析';
  $('summary').hidden=!!F||RV.need;$('graph').hidden=!!F||RV.need;$('lines').hidden=!F;$('prog').textContent='';$('key').hidden=!!F||RV.need;
  if(F){drawFree();return;}
  var i=RV.i,m=i?RV.moves[i-1]:null,c=i?RV.cls[i-1]:null,arrow=null,msg='';
+ if(!OPT.fb)c=null;
  if(RV.need){msg='电脑正在检查每一步，请稍等。';}
  else if(!i){msg=(RV.opening?'开局：'+RV.opening+'。':'')+'按 ▶ 一步步回顾。';}
+ else if(!c){msg=who(RV.pos[i-1].side)+'走 '+name(0,m);}
  else{var k=i-1,r=RV.res[k],b=full(clone(RV.pos[k]),r.list[0]),mover=RV.pos[k].side;
   msg='<span class="ic" style="background:'+CLS[c][2]+'">'+CLS[c][1]+'</span><b>'+who(mover)+'走 '+name(0,m)+'：'+CLS[c][0]+'</b><br>';
   if(c==='book')msg+=RV.opening||'常见开局走法';
   else if(c==='brilliant')msg+='弃子妙手，局面仍然对走棋方有利或均势。';
   else if(c==='great')msg+='这是唯一能保住局面的好棋。';
   else if(c==='best')msg+='电脑也会这样走。';
-  else{arrow=b;msg+='更好的走法是 '+name(0,b)+'（橙色箭头）。';
+  else{arrow=b;msg+='更好的走法是 '+name(0,b)+(OPT.sug?'（橙色箭头）':'')+'。';
    if(/inaccuracy|mistake|blunder|miss/.test(c)){var rep=RV.res[i].list[0];if(rep){var x=full(clone(RV.pos[i]),rep);if(rep.v>90000)msg+=' 对方现在有将杀。';else if(x&&x.c)msg+=' 对方可以走 '+name(0,x)+' 吃子。';}}}}
- $('msg').innerHTML=msg;rboard(RV.pos[i],m,arrow,c);bar(RV.res[i]?scoreOf(i):0);
+ var next=RV.res[i]&&RV.res[i].list[0]&&!RV.need?full(clone(RV.pos[i]),RV.res[i].list[0]):null;
+ $('msg').innerHTML=msg;rboard(RV.pos[i],m,RV.need?[]:arrows(RV.pos[i],arrow||next),c);bar(RV.res[i]?scoreOf(i):0);
  if(!RV.need){$('graph').innerHTML=graph();$('summary').innerHTML=sum();}}
 function nav(to){if(!RV||RV.need)return;if(RV.free){var F=RV.free;F.i=Math.max(0,Math.min(F.pos.length-1,to(F.i,F.pos.length-1)));RV.sel=-1;$('promo2').hidden=true;drawFree();think2();return;}
  var old=RV.i;RV.i=Math.max(0,Math.min(RV.moves.length,to(RV.i,RV.moves.length)));show();
  if(RV.i===old+1){var m=RV.moves[RV.i-1];tone(m.c?150:260,m.c?.14:.07,.5);}}
-function startFree(){var i=RV.i;RV.need=false;RV.free={pos:RV.pos.slice(0,i+1).map(clone),moves:RV.moves.slice(0,i),i:i,cache:{}};RV.sel=-1;show();think2();}
+function startFree(){var i=RV.i;RV.need=false;RV.free={pos:RV.pos.slice(0,i+1).map(clone),moves:RV.moves.slice(0,i),i:i,cache:{}};RV.res.slice(0,i+1).forEach(function(r,k){if(r)RV.free.cache[k]=r;});RV.sel=-1;show();think2();}
 function drawFree(){var F=RV.free,q=F.pos[F.i],r=F.cache[F.i],last=F.i?F.moves[F.i-1]:null;
- var best=r&&r.list[0]?full(clone(q),r.list[0]):null;rboard(q,last,best,null);
- $('msg').innerHTML='<b>'+(q.side>0?'白':'黑')+'方走棋</b>：双方棋子都可以走，试试不同走法。';
+ var best=r&&r.list[0]?full(clone(q),r.list[0]):null,f=OPT.fb?feedback(F):null;rboard(q,last,arrows(q,best),f&&f.c);
+ $('msg').innerHTML=(f?'<span class="ic" style="background:'+CLS[f.c][2]+'">'+CLS[f.c][1]+'</span><b>'+name(0,f.m)+'：'+CLS[f.c][0]+'</b>'+(f.best?'。更好的是 '+name(0,f.best):'')+'<br>':'')+'<b>'+(q.side>0?'白':'黑')+'方走棋</b>'+(f?'':'：双方棋子都可以走，试试不同走法。');
  if(!r){$('lines').innerHTML='<div>电脑计算中…</div>';return;}
  bar(q.side*(r.list.length?r.list[0].v:r.end));
  $('lines').innerHTML=r.list.length?r.list.slice(0,3).map(function(x){return'<div><b>'+evtext(q.side*x.v)+'</b> '+name(0,full(clone(q),x))+'</div>';}).join('')+'<div class="dim">计算深度 '+r.d+'</div>':'<div>'+(r.end?'将死':'逼和')+'</div>';}
-function think2(){var F=RV.free,i=F.i;cancel();if(F.cache[i])return;ask(F.pos[i],6,2000,function(r){F.cache[i]=r;if(RV.free===F&&F.i===i)drawFree();},F.moves.slice(0,i),null,true);}
+function think2(){var F=RV.free,i=F.i;cancel();
+ function ok(){return RV&&RV.free===F&&F.i===i;}
+ function now(){if(F.cache[i])return;ask(F.pos[i],6,2000,function(r){F.cache[i]=r;if(ok())drawFree();},F.moves.slice(0,i),null,true);}
+ // feedback also needs the position before the move
+ if(OPT.fb&&i&&!F.cache[i-1])ask(F.pos[i-1],5,700,function(r){F.cache[i-1]=r;if(ok()){drawFree();now();}},F.moves.slice(0,i-1),F.moves[i-1]);else now();}
 function rtap(s){var F=RV&&RV.free;if(!F||!$('promo2').hidden)return;var q=clone(F.pos[F.i]);
  if(RV.sel>=0){var ms=legal(q).filter(function(m){return m.f===RV.sel&&m.t===s;});
   if(ms.length>1){var P=$('promo2');P.innerHTML='<span>升变为</span>';P.hidden=false;ms.forEach(function(m){var b=document.createElement('button');b.className='sq';b.innerHTML=svg(m.pr*q.side);b.setAttribute('aria-label',['','','马','象','车','后'][m.pr]);b.onclick=function(){P.hidden=true;fmove(m);};P.appendChild(b);});return;}
@@ -412,6 +443,9 @@ $('first').onclick=function(){nav(function(){return 0;});};$('prev').onclick=fun
 $('next').onclick=function(){nav(function(i){return i+1;});};$('end').onclick=function(){nav(function(i,n){return n;});};
 $('key').onclick=function(){nav(function(i){for(var k=i;k<RV.cls.length;k++)if(/brilliant|great|mistake|blunder|miss/.test(RV.cls[k]))return k+1;for(k=0;k<i;k++)if(/brilliant|great|mistake|blunder|miss/.test(RV.cls[k]))return k+1;return i;});};
 $('graph').onclick=function(e){var r=this.getBoundingClientRect();nav(function(i,n){return Math.round((e.clientX-r.left)/r.width*n);});};
+$('cfg').onclick=function(){var P=$('cfgp');P.hidden=!P.hidden;this.setAttribute('aria-expanded',!P.hidden);};
+['sug','thr','fb'].forEach(function(k){var box=$('o-'+k);box.checked=OPT[k];box.onchange=function(){OPT[k]=box.checked;try{localStorage.setItem('chessSet',JSON.stringify(OPT));}catch(e){}
+ if(!RV)return;if(RV.free){drawFree();if(k==='fb'&&box.checked)think2();}else show();};});
 sfNote();
 try{var S=JSON.parse(localStorage.getItem('chess1'));if(S){human=S.h;if(NAMES[S.r])rating=S.r;if(S.tc!==undefined)tc=S.tc;else tc=0;if(S.s===false)sound=false;resetClocks();S.m.forEach(function(a){var m=find(a[0],a[1],a[2]);if(m)push(m);});if(S.c){clk={1:S.c[0],'-1':S.c[1]};flag=S.fl||0;resigned=!!S.rs;}}}catch(e){}
 $('lv').value=rating;$('tc').value=tc;level();status();draw();bot();
