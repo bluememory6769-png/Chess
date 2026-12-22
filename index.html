@@ -149,36 +149,91 @@ var PST=[null,
 [-20,-10,-10,-5,-5,-10,-10,-20,-10,0,0,0,0,0,0,-10,-10,0,5,5,5,5,0,-10,-5,0,5,5,5,5,0,-5,0,0,5,5,5,5,0,-5,-10,5,5,5,5,5,0,-10,-10,0,5,0,0,0,0,-10,-20,-10,-10,-5,-5,-10,-10,-20],
 [-30,-40,-40,-50,-50,-40,-40,-30,-30,-40,-40,-50,-50,-40,-40,-30,-30,-40,-40,-50,-50,-40,-40,-30,-30,-40,-40,-50,-50,-40,-40,-30,-20,-30,-30,-40,-40,-30,-30,-20,-10,-20,-20,-20,-20,-20,-20,-10,20,20,0,0,0,0,20,20,20,30,10,0,0,10,30,20]];
 var KEND=[-50,-40,-30,-20,-20,-30,-40,-50,-30,-20,-10,0,0,-10,-20,-30,-30,-10,20,30,30,20,-10,-30,-30,-10,30,40,40,30,-10,-30,-30,-10,30,40,40,30,-10,-30,-30,-10,20,30,30,20,-10,-30,-30,-30,0,0,0,0,-30,-30,-50,-30,-30,-30,-30,-30,-30,-50];
-function evaluate(p){var b=p.b,sc=0,mat=0,i,q,a,x;
- for(i=0;i<120;i++){if(i&136){i+=7;continue;}a=Math.abs(b[i]);if(a>1&&a<6)mat+=VAL[a];}
+var CNT=new Int8Array(20),LO=new Int8Array(20),HI=new Int8Array(20),SQ=new Int8Array(64);
+function evaluate(p){var b=p.b,sc=0,mat=0,i,q,a,x,n=0,b0=0,b1=0;
+ for(i=0;i<20;i++){CNT[i]=0;LO[i]=8;HI[i]=-1;}
+ for(i=0;i<120;i++){if(i&136){i+=7;continue;}q=b[i];if(!q)continue;SQ[n++]=i;a=q>0?q:-q;if(a>1&&a<6)mat+=VAL[a];
+  if(a===1){var j=(q>0?0:10)+(i&7)+1,r=i>>4;CNT[j]++;if(r<LO[j])LO[j]=r;if(r>HI[j])HI[j]=r;}else if(a===3){if(q>0)b0++;else b1++;}}
  var end=mat<=2600;
- for(i=0;i<120;i++){if(i&136){i+=7;continue;}q=b[i];if(!q)continue;a=Math.abs(q);var r=i>>4,c=i&7;x=(q>0?r:7-r)*8+c;
-  var v=VAL[a]+((a===6&&end)?KEND[x]:PST[a][x]);sc+=q>0?v:-v;}
+ for(var z=0;z<n;z++){i=SQ[z];q=b[i];a=q>0?q:-q;var rr=i>>4,c=i&7,w=q>0,base=w?0:10,opp=w?10:0,t;x=(w?rr:7-rr)*8+c;
+  t=VAL[a]+((a===6&&end)?KEND[x]:PST[a][x]);
+  if(a===1){var k=base+c+1;if(CNT[k]>1)t-=12;if(!CNT[k-1]&&!CNT[k+1])t-=12;
+   var passed=w?(LO[opp+c]>=rr&&LO[opp+c+1]>=rr&&LO[opp+c+2]>=rr):(HI[opp+c]<=rr&&HI[opp+c+1]<=rr&&HI[opp+c+2]<=rr);
+   if(passed){var adv=w?6-rr:rr-1;if(adv>0)t+=[0,8,14,24,42,70,110][adv]*(end?1.5:1);}}
+  else if(a===4){if(!CNT[base+c+1])t+=CNT[opp+c+1]?10:22;}
+  else if(a===6&&!end&&(w?rr>=6:rr<=1)){var s0=w?1:-1,step=w?-16:16;for(var d=-1;d<=1;d++){var pc=c+d;if(pc<0||pc>7)continue;var one=i+d+step;if(b[one]===s0)t+=12;else if(b[one+step]===s0)t+=6;else t-=8;}}
+  sc+=w?t:-t;}
+ if(b0>=2)sc+=30;if(b1>=2)sc-=30;
  // 残局:优势方把对方王逼到边上
- if(end&&Math.abs(sc)>300){var w=sc>0?p.k.w:p.k.bl,l=sc>0?p.k.bl:p.k.w;
-  var edge=Math.abs((l&7)-3.5)+Math.abs((l>>4)-3.5),dist=Math.abs((w&7)-(l&7))+Math.abs((w>>4)-(l>>4));
+ if(end&&Math.abs(sc)>300){var wk=sc>0?p.k.w:p.k.bl,lk=sc>0?p.k.bl:p.k.w;
+  var edge=Math.abs((lk&7)-3.5)+Math.abs((lk>>4)-3.5),dist=Math.abs((wk&7)-(lk&7))+Math.abs((wk>>4)-(lk>>4));
   var bonus=edge*10+(14-dist)*5;sc+=sc>0?bonus:-bonus;}
  return sc*p.side;}
 var STOP={},deadline=0,nodes=0;
 function order(L){L.forEach(function(m){m.o=(m.c?10*VAL[Math.abs(m.c)]-VAL[Math.abs(m.p)]+10000:0)+(m.pr===5?9000:0);});L.sort(function(a,b){return b.o-a.o;});return L;}
-function quiet(p,al,be,d){var st=evaluate(p);if(st>=be)return st;if(st>al)al=st;if(d>6)return al;
- var L=order(gen(p,true)),s=p.side;for(var i=0;i<L.length;i++){var u=make(p,L[i]);if(inCheck(p,s)){unmake(p,L[i],u);continue;}
-  var v=-quiet(p,-be,-al,d+1);unmake(p,L[i],u);if(v>=be)return v;if(v>al)al=v;}return al;}
-function search(p,d,al,be,ply,q){
+function quiet(p,al,be,d){if((++nodes&1023)===0&&deadline&&Date.now()>deadline)throw STOP;
+ var st=evaluate(p);if(st>=be)return st;if(st>al)al=st;if(d>8)return al;
+ var L=order(gen(p,true)),s=p.side;for(var i=0;i<L.length;i++){var m=L[i];
+  if(!m.pr&&st+VAL[Math.abs(m.c)||1]+200<al)continue;
+  var u=make(p,m);if(inCheck(p,s)){unmake(p,m,u);continue;}
+  var v=-quiet(p,-be,-al,d+1);unmake(p,m,u);if(v>=be)return v;if(v>al)al=v;}return al;}
+// zobrist keys, two 32-bit halves so collisions are practically impossible
+var Z=[],Zx=2463534242;function rnd(){Zx^=Zx<<13;Zx^=Zx>>>17;Zx^=Zx<<5;return Zx|0;}
+for(var zi=0;zi<13*128*2+600;zi++)Z.push(rnd());
+function zp(piece,sq,h){return Z[((piece+6)*128+sq)*2+h];}
+function zx(p,h){return Z[13*128*2+(p.castle*2+h)]^(p.ep>=0?Z[13*128*2+64+p.ep*2+h]:0);}
+function hashOf(p){var h=[0,0];for(var i=0;i<120;i++){if(i&136){i+=7;continue;}if(p.b[i]){h[0]^=zp(p.b[i],i,0);h[1]^=zp(p.b[i],i,1);}}
+ var s=p.side<0?1:0;h[0]^=zx(p,0)^(s?Z[Z.length-1]:0);h[1]^=zx(p,1)^(s?Z[Z.length-2]:0);return h;}
+function play(p,m,h){var s=p.side,x0=h[0]^zx(p,0)^Z[Z.length-1],x1=h[1]^zx(p,1)^Z[Z.length-2];
+ function t(piece,sq){x0^=zp(piece,sq,0);x1^=zp(piece,sq,1);}
+ t(m.p,m.f);t(m.pr?m.pr*s:m.p,m.t);if(m.fl===2)t(-s,m.t+16*s);else if(m.c)t(m.c,m.t);
+ if(m.fl===3){if(m.t>m.f){t(4*s,m.t+1);t(4*s,m.t-1);}else{t(4*s,m.t-2);t(4*s,m.t+1);}}
+ var u=make(p,m);u.h=[x0^zx(p,0),x1^zx(p,1)];return u;}
+var TS=1<<18,TT=new Array(TS),HIST={},KILL=[],SPATH=[],QS=true;
+function reset(){TT=new Array(TS);HIST={};KILL=[];SPATH=[];}
+function ab(p,d,al,be,ply,h,nul){
  if((++nodes&1023)===0&&deadline&&Date.now()>deadline)throw STOP;
  if(p.half>=100)return 0;
- var s=p.side,chk=inCheck(p,s);if(chk&&ply<8&&q)d++;
- if(d<=0)return q?quiet(p,al,be,0):evaluate(p);
- var L=order(gen(p)),any=false;
- for(var i=0;i<L.length;i++){var u=make(p,L[i]);if(inCheck(p,s)){unmake(p,L[i],u);continue;}any=true;
-  var v=-search(p,d-1,-be,-al,ply+1,q);unmake(p,L[i],u);if(v>=be)return v;if(v>al)al=v;}
- if(!any)return chk?-100000+ply:0;return al;}
+ for(var j=ply-2;j>0;j-=2){var z=SPATH[j];if(z&&z[0]===h[0]&&z[1]===h[1])return 0;}
+ var s=p.side,chk=inCheck(p,s);if(chk&&ply<24&&QS)d++;
+ if(ply>=40)return evaluate(p);
+ if(d<=0)return QS?quiet(p,al,be,0):evaluate(p);
+ var slot=(h[0]>>>0)%TS,e=TT[slot],tm=null;
+ if(e&&e.k0===h[0]&&e.k1===h[1]){tm=e.m;if(e.d>=d){var x=e.v;if(x>90000)x-=ply;else if(x<-90000)x+=ply;
+   if(e.f===0||(e.f===1&&x>=be)||(e.f===2&&x<=al))return x;}}
+ SPATH[ply]=h;
+ // null move: if passing still fails high, this line is good enough to skip
+ if(nul&&QS&&!chk&&d>=3&&be<90000&&p.b.some(function(v,i){var a=v*s;return a>1&&a<6&&!(i&136);})&&evaluate(p)>=be){
+  var ep=p.ep;var nh=[h[0]^zx(p,0)^Z[Z.length-1],h[1]^zx(p,1)^Z[Z.length-2]];p.side=-s;p.ep=-1;nh[0]^=zx(p,0);nh[1]^=zx(p,1);
+  var nv=-ab(p,d-3,-be,-be+1,ply+1,nh,false);p.side=s;p.ep=ep;if(nv>=be)return be;}
+ var L=gen(p),k=KILL[ply]||[],i,m;
+ for(i=0;i<L.length;i++){m=L[i];var id=m.f*128+m.t;
+  if(tm&&tm[0]===m.f&&tm[1]===m.t&&tm[2]===m.pr)m.o=1e7;
+  else if(m.c||m.pr)m.o=1e6+10*VAL[Math.abs(m.c)]-VAL[Math.abs(m.p)]+(m.pr===5?9000:0);
+  else m.o=id===k[0]?9e5:id===k[1]?8e5:(HIST[id]||0);}
+ L.sort(function(a,b){return b.o-a.o;});
+ var best=-Infinity,bm=null,n=0,start=al;
+ for(i=0;i<L.length;i++){m=L[i];var u=play(p,m,h);if(inCheck(p,s)){unmake(p,m,u);continue;}n++;
+  var v,quietMove=!m.c&&!m.pr,red=0;
+  if(n===1)v=-ab(p,d-1,-be,-al,ply+1,u.h,true);
+  else{if(QS&&d>=3&&n>4&&quietMove&&!chk&&!inCheck(p,p.side))red=n>12&&d>4?2:1;
+   v=-ab(p,d-1-red,-al-1,-al,ply+1,u.h,true);
+   if(v>al&&red)v=-ab(p,d-1,-al-1,-al,ply+1,u.h,true);
+   if(v>al&&v<be)v=-ab(p,d-1,-be,-al,ply+1,u.h,true);}
+  unmake(p,m,u);
+  if(v>best){best=v;bm=m;}if(v>al)al=v;
+  if(al>=be){if(quietMove){var q=m.f*128+m.t;if(k[0]!==q)KILL[ply]=[q,k[0]];HIST[q]=Math.min(7e5,(HIST[q]||0)+d*d);}break;}}
+ if(!n)best=chk?-100000+ply:0;
+ var sv=best>90000?best+ply:best<-90000?best-ply:best;
+ TT[slot]={k0:h[0],k1:h[1],d:d,v:sv,f:best>=be?1:best<=start?2:0,m:bm?[bm.f,bm.t,bm.pr]:tm};
+ return best;}
+function search(p,d,al,be,ply,q){QS=q;return ab(p,d,al,be,ply,hashOf(p),true);}
 // rating -> [depth, time ms, noise, random move chance]
-var LEVELS={200:[1,500,350,.45],400:[1,500,250,.3],600:[1,600,160,.18],800:[2,800,120,.1],1000:[2,900,70,.04],1200:[3,1200,45,.01],1400:[3,1500,15,0],1600:[4,2500,0,0],1800:[7,3500,0,0]};
+var LEVELS={200:[1,500,350,.45],400:[1,500,250,.3],600:[1,600,160,.18],800:[2,800,120,.1],1000:[2,900,70,.04],1200:[3,1200,45,.01],1400:[4,1500,15,0],1600:[7,2500,0,0],1800:[20,3500,0,0]};
 function think(p,rating,seen,maxMs){
  var cfg=LEVELS[rating],L=order(legal(p));if(!L.length)return null;
  if(Math.random()<cfg[3])return L[Math.floor(Math.random()*L.length)];
- var snap=JSON.stringify(p),noise=cfg[2],q=rating>=800,best=L[0],start=Date.now();
+ reset();var snap=JSON.stringify(p),noise=cfg[2],q=rating>=800,best=L[0],start=Date.now();
  for(var d=1;d<=cfg[0];d++){
   deadline=d>1?start+Math.min(cfg[1],maxMs||1e9):0;var al=-Infinity,cur=null,curN=-Infinity,i;
   try{for(i=0;i<L.length;i++){var m=L[i],u=make(p,m),v;
@@ -192,9 +247,9 @@ function think(p,rating,seen,maxMs){
  return best;}
 function analyze(p,maxD,ms){
  var L=order(legal(p));if(!L.length)return{d:0,list:[],end:inCheck(p,p.side)?-100000:0};
- var snap=JSON.stringify(p),start=Date.now(),res=null,depth=0;
+ reset();var snap=JSON.stringify(p),start=Date.now(),res=null,depth=0;
  for(var d=1;d<=maxD;d++){deadline=d>1?start+ms:0;var R=[];
-  try{for(var i=0;i<L.length;i++){var m=L[i],u=make(p,m),v=-search(p,d-1,-Infinity,Infinity,1,true);unmake(p,m,u);R.push({f:m.f,t:m.t,pr:m.pr,v:v,m:m});}}
+  try{for(var i=0;i<L.length;i++){var m=L[i],top=R.map(function(x){return x.v;}).sort(function(a,b){return b-a;}),al=top.length<3?-Infinity:top[2],u=make(p,m),v=al===-Infinity?-search(p,d-1,-Infinity,Infinity,1,true):-search(p,d-1,-al-1,-al,1,true);if(al!==-Infinity&&v>al)v=-search(p,d-1,-Infinity,-al,1,true);unmake(p,m,u);R.push({f:m.f,t:m.t,pr:m.pr,v:v,m:m});}}
   catch(e){if(e!==STOP)throw e;Object.assign(p,JSON.parse(snap));break;}
   R.sort(function(a,b){return b.v-a.v;});res=R;depth=d;L=R.map(function(x){return x.m;});
   if(R[0].v>90000||Date.now()-start>ms*.45)break;}
@@ -351,7 +406,7 @@ function openReview(analysis){if(!hist.length&&!analysis)return;tick();reviewing
  show();step(0);}
 function step(k){if(!reviewing||!RV.need)return;if(k>=RV.pos.length){RV.need=false;RV.i=0;show();return;}
  $('prog').textContent='正在分析… '+Math.round(k/RV.pos.length*100)+'%';
- ask(RV.pos[k],5,700,function(r){RV.res[k]=r;if(k>0)judge(k-1);step(k+1);},RV.moves.slice(0,k),RV.moves[k]);}
+ ask(RV.pos[k],20,700,function(r){RV.res[k]=r;if(k>0)judge(k-1);step(k+1);},RV.moves.slice(0,k),RV.moves[k]);}
 function scoreOf(k){var r=RV.res[k],s=RV.pos[k].side;if(!r)return 0;if(RV.draw&&k===RV.pos.length-1)return 0;return s*(r.list.length?r.list[0].v:r.end);}
 // does the move offer material: the moved piece, or another one that could have been saved
 function sacrifice(pos,m){var q=clone(pos),gain=m.c?VAL[Math.abs(m.c)]:0,a=Math.abs(m.p),side=q.side,offer=0;make(q,m);
@@ -447,9 +502,9 @@ function drawFree(){var F=RV.free,q=F.pos[F.i],r=F.cache[F.i],last=F.i?F.moves[F
  [].forEach.call($('lines').querySelectorAll('button'),function(b,n){b.onclick=function(){var x=r.list[n],long=x.line&&x.line.length>1;playLine(q,lineFrom(q,long?x.line:null,long?[]:[uciMove(full(clone(q),x))]));};});}
 function think2(){var F=RV.free,i=F.i;cancel();
  function ok(){return RV&&RV.free===F&&F.i===i;}
- function now(){if(F.cache[i])return;ask(F.pos[i],6,2000,function(r){F.cache[i]=r;if(ok())drawFree();},F.moves.slice(0,i),null,true);}
+ function now(){if(F.cache[i])return;ask(F.pos[i],20,2500,function(r){F.cache[i]=r;if(ok())drawFree();},F.moves.slice(0,i),null,true);}
  // feedback also needs the position before the move
- if(OPT.fb&&i&&!F.cache[i-1])ask(F.pos[i-1],5,700,function(r){F.cache[i-1]=r;if(ok()){drawFree();now();}},F.moves.slice(0,i-1),F.moves[i-1]);else now();}
+ if(OPT.fb&&i&&!F.cache[i-1])ask(F.pos[i-1],20,700,function(r){F.cache[i-1]=r;if(ok()){drawFree();now();}},F.moves.slice(0,i-1),F.moves[i-1]);else now();}
 function rtap(s){if(demo)return;var F=RV&&RV.free;if(!F||!$('promo2').hidden)return;var q=clone(F.pos[F.i]);
  if(RV.sel>=0){var ms=legal(q).filter(function(m){return m.f===RV.sel&&m.t===s;});
   if(ms.length>1){var P=$('promo2');P.innerHTML='<span>升变为</span>';P.hidden=false;ms.forEach(function(m){var b=document.createElement('button');b.className='sq';b.innerHTML=svg(m.pr*q.side);b.setAttribute('aria-label',['','','马','象','车','后'][m.pr]);b.onclick=function(){P.hidden=true;fmove(m);};P.appendChild(b);});return;}
@@ -472,7 +527,7 @@ function mat(q,side){var s=0;q.b.forEach(function(v,i){if(!(i&136))s+=(v*side>0?
 // a line of play from a position: the engine's if it gave one, else built with the built-in engine
 function lineFrom(start,given,first){var q=clone(start),out=[],list=(first||[]).concat(given||[]);
  for(var i=0;i<list.length&&out.length<8;i++){var m=fromUci(q,list[i]);if(!m)break;out.push(m);make(q,m);}
- if(!given||given.length<2){while(out.length<6){var r=analyze(clone(q),3,120);if(!r.list.length)break;var x=full(q,r.list[0]);out.push(x);make(q,x);}}
+ if(!given||given.length<2){while(out.length<6){var r=analyze(clone(q),5,200);if(!r.list.length)break;var x=full(q,r.list[0]);out.push(x);make(q,x);}}
  return out;}
 function outcome(start,line){var q=clone(start),side=q.side,before=mat(q,side),taken=[],n=0;
  for(var i=0;i<line.length;i++){var m=line[i];if(i>=6&&!m.c)break;if(m.c)taken.push(m);make(q,m);n++;}
@@ -496,7 +551,7 @@ function explain(pos,m,c,A,B,actor,other,key){var demos=[],t='',side=pos.side,af
  var reply=B&&B.list[0],best=A&&A.list[0],bm=best?full(clone(pos),best):null;
  function add(label,start,line){if(line.length)demos.push({label:label,start:start,line:line});}
  if(c==='brilliant'){if(!(key in XP)){var caps=legal(clone(after)).filter(function(x){return x.c&&Math.abs(x.c)>1;}).sort(function(a,b){return(VAL[Math.abs(b.c)]-VAL[Math.abs(b.p)]*.1)-(VAL[Math.abs(a.c)]-VAL[Math.abs(a.p)]*.1);}),take=caps[0];XP[key]=null;
-    if(take){var q=clone(after);make(q,take);var r=analyze(clone(q),5,900),line=lineFrom(q,null,[]);XP[key]={take:take,v:r.list.length?r.list[0].v:0,line:line};}}
+    if(take){var q=clone(after);make(q,take);var r=analyze(clone(q),8,1200),line=lineFrom(q,null,[]);XP[key]={take:take,v:r.list.length?r.list[0].v:0,line:line};}}
   var x=XP[key];
   if(x){t='这是弃子妙手。'+other+'如果走 '+name(0,x.take)+' 吃掉'+PN[Math.abs(x.take.c)]+'，';
    var q2=clone(after);make(q2,x.take);var o=outcome(q2,x.line);
