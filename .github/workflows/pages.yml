@@ -1,0 +1,39 @@
+name: Deploy game
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch Stockfish 18 (lite, single-threaded)
+        run: |
+          npm pack stockfish@18.0.8
+          tar -xzf stockfish-18.0.8.tgz
+          mkdir -p site/stockfish
+          js=$(find package -name 'stockfish-18-lite-single.js' | head -n1)
+          wasm=$(find package -name 'stockfish-18-lite-single.wasm' | head -n1)
+          test -n "$js" && test -n "$wasm"
+          # the engine looks for a .wasm with the same name as the script
+          cp "$js" site/stockfish/stockfish.js
+          cp "$wasm" site/stockfish/stockfish.wasm
+          find package -maxdepth 1 -iname 'copying*' -exec cp {} site/stockfish/ \;
+          cp index.html site/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
