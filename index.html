@@ -61,6 +61,9 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,t
 #coach{background:var(--card);border-radius:8px;padding:8px 12px;display:flex;flex-direction:column;gap:8px}
 button.btn.demo{flex:none;background:var(--line)}#lines button{display:block;width:100%;text-align:left;border:0;background:none;color:inherit;font:inherit;padding:5px 0;cursor:pointer}
 
+#history{display:flex;flex-direction:column;gap:8px}#history[hidden]{display:none}#hlist{display:flex;flex-direction:column;gap:8px}
+.game{background:var(--card);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}.game .btn{background:var(--line);padding:8px 4px}
+
 </style>
 </head>
 <body>
@@ -73,6 +76,7 @@ button.btn.demo{flex:none;background:var(--line)}#lines button{display:block;wid
 <div id="promo" hidden></div>
 <div class="bar"><button class="btn main" id="nw">执白新局</button><button class="btn" id="nb">执黑新局</button><button class="btn" id="undo">悔棋</button><button class="btn" id="snd"></button></div>
 <div class="bar"><button class="btn main" id="rv">游戏回顾</button><button class="btn" id="an">分析</button><button class="btn" id="rs">认输</button></div>
+<div class="bar"><button class="btn" id="hbtn">对局历史</button></div>
 <section class="set">
 <label for="lv"><span id="lvname"></span><b id="lvnum"></b></label>
 <input type="range" id="lv" min="200" max="3200" step="200">
@@ -80,6 +84,11 @@ button.btn.demo{flex:none;background:var(--line)}#lines button{display:block;wid
 <label for="full"><span>完整版引擎（超过 100MB，建议用 Wi-Fi）</span><input type="checkbox" id="full"></label>
 <div class="dim" id="sfs" aria-live="polite"></div>
 </section>
+</main>
+<main id="history" hidden>
+<div class="top"><button class="btn" id="hback">← 返回</button><strong>对局历史</strong></div>
+<div id="hsum" class="dim"></div>
+<div id="hlist"></div>
 </main>
 <main id="review" hidden>
 <div class="top"><button class="btn" id="back">← 返回</button><strong id="rvtitle"></strong><button class="btn" id="mode"></button></div>
@@ -269,9 +278,17 @@ function svg(v){var w=v>0,f=w?'#fff':'#222',s=w?'#222':'#000',l=w?'#222':'#eee';
 var NAMES={200:'刚学会',400:'新手',600:'初级',800:'入门',1000:'进阶',1200:'中级',1400:'熟练',1600:'高手',1800:'高手+',2000:'专家',2200:'大师',2400:'大师+',2600:'特级大师',2800:'世界冠军',3000:'超人',3200:'Stockfish 满力'};
 var $=function(i){return document.getElementById(i);};
 var tc=10,clk={1:6e5,'-1':6e5},flag=0,sound=true,last=Date.now(),ac=null,resigned=false,loading=false,human=1,rating=600,hist=[],p=newPos(),sel=-1,thinking=false,over='',token=0,worker=null;
-function save(){try{localStorage.setItem('chess1',JSON.stringify({h:human,r:rating,tc:tc,c:[clk[1],clk[-1]],fl:flag,rs:resigned,s:sound,m:hist.map(function(x){return[x.f,x.t,x.pr];})}));}catch(e){}}
+function save(){record();try{localStorage.setItem('chess1',JSON.stringify({g:gid,h:human,r:rating,tc:tc,c:[clk[1],clk[-1]],fl:flag,rs:resigned,s:sound,m:hist.map(function(x){return[x.f,x.t,x.pr];})}));}catch(e){}}
 function find(f,t,pr){return legal(p).filter(function(m){return m.f===f&&m.t===t&&m.pr===pr;})[0];}
 function sqn(s){return 'abcdefgh'[s&7]+(8-(s>>4));}
+var gid=Date.now(),restoring=false,fromHistory=false;
+function games(){try{var a=JSON.parse(localStorage.getItem('chessHist'));return Array.isArray(a)?a:[];}catch(e){return[];}}
+function keep(a){try{localStorage.setItem('chessHist',JSON.stringify(a.slice(0,200)));}catch(e){}}
+// a finished (or abandoned) game is stored once; undoing a finished game takes it out again
+function record(result){if(restoring)return;var a=games(),i=a.map(function(g){return g.id;}).indexOf(gid),res=result||over;
+ if(!res||!hist.length){if(i>=0){a.splice(i,1);keep(a);}return;}
+ var g={id:gid,t:i>=0?a[i].t:Date.now(),h:human,r:rating,res:res,m:hist.map(function(x){return[x.f,x.t,x.pr];})};
+ if(i>=0)a[i]=g;else a.unshift(g);keep(a);}
 function push(m){var k=key(p),u=make(p,m);hist.push({f:m.f,t:m.t,pr:m.pr,m:m,u:u,k:k,san:(m.fl===3?(m.t>m.f?'O-O':'O-O-O'):['','','N','B','R','Q','K'][Math.abs(m.p)]+sqn(m.f)+(m.c||m.fl===2?'x':'-')+sqn(m.t)+(m.pr?'='+['','','N','B','R','Q'][m.pr]:''))});status();save();}
 function pop(){var h=hist.pop();unmake(p,h.m,h.u);}
 function status(){over='';var L=legal(p),chk=inCheck(p,p.side),k=key(p);
@@ -337,7 +354,7 @@ function bot(){if(over||p.side===human)return;thinking=true;draw();var id=++toke
   worker.onmessage=function(e){if(e.data.id===id)done(e.data.m);};
   worker.onerror=function(){worker=null;local();};worker.postMessage(msg);}catch(e){local();}}
 function stop(){token++;sfCancel('bot');thinking=false;if(worker){worker.terminate();worker=null;}sel=-1;$('promo').hidden=true;}
-function fresh(h){stop();human=h;hist=[];p=newPos();over='';flag=0;resigned=false;resetClocks();last=Date.now();save();draw();bot();}
+function fresh(h){stop();if(!over&&hist.length>=(human>0?1:2))record('未下完');gid=Date.now();human=h;hist=[];p=newPos();over='';flag=0;resigned=false;resetClocks();last=Date.now();save();draw();bot();}
 function level(){$('lvnum').textContent=rating;$('lvname').textContent='机器人分数 · '+NAMES[rating];}
 $('lv').oninput=function(){rating=+this.value;level();players();save();};
 $('tc').onchange=function(){tc=+this.value;if(!flag){resetClocks();last=Date.now();}save();clocks();};
@@ -420,12 +437,14 @@ function own(q,maxD,ms,cb,id){function local(){setTimeout(function(){if(id===rid
  try{if(!rw){var src=$('core').textContent+';onmessage=function(e){var d=e.data;postMessage({id:d.id,r:analyze(d.p,d.d,d.ms)});};';rw=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));}
   rw.onmessage=function(e){if(e.data.id===rid&&e.data.id===id)cb(e.data.r);};rw.onerror=function(){rw=null;local();};rw.postMessage({id:id,p:q,d:maxD,ms:ms});}catch(e){local();}}
 function cancel(){rid++;sfCancel('an');if(rw){rw.terminate();rw=null;}}
-function openReview(analysis){if(!hist.length&&!analysis)return;tick();reviewing=true;cancel();
+function openReview(analysis,old){if(!old&&!hist.length&&!analysis)return;tick();reviewing=true;cancel();fromHistory=!!old;
+ var H=old?old.h:human,result=old?old.res:over,list=hist;
+ if(old){var t=newPos();list=[];old.m.forEach(function(a){var m=legal(t).filter(function(x){return x.f===a[0]&&x.t===a[1]&&x.pr===a[2];})[0];if(m){list.push({m:m});make(t,m);}});}
  var q=newPos(),pos=[clone(q)],moves=[],line=[],opening='',book=0;
- hist.forEach(function(h){var m=h.m;moves.push(m);make(q,m);pos.push(clone(q));line.push(uci(m));var s=line.join(' ');
+ list.forEach(function(h){var m=h.m;moves.push(m);make(q,m);pos.push(clone(q));line.push(uci(m));var s=line.join(' ');
   var hit=OPEN.filter(function(o){return(o[1]+' ').indexOf(s+' ')===0;});if(hit.length&&book===line.length-1){book=line.length;var ex=OPEN.filter(function(o){return(s+' ').indexOf(o[1]+' ')===0;});ex.sort(function(a,b){return b[1].length-a[1].length;});if(ex[0])opening=ex[0][0];}});
- RV={pos:pos,moves:moves,res:[],cls:[],acc:[],i:0,book:book,opening:opening,flip:human<0,free:null,sel:-1,draw:over.indexOf('平局')>=0,need:!analysis};
- $('game').hidden=true;$('review').hidden=false;$('promo2').hidden=true;
+ RV={pos:pos,moves:moves,res:[],cls:[],acc:[],i:0,book:book,opening:opening,human:H,flip:H<0,free:null,sel:-1,draw:result.indexOf('平局')>=0,need:!analysis};
+ $('game').hidden=true;$('history').hidden=true;$('review').hidden=false;$('promo2').hidden=true;
  if(analysis){RV.i=moves.length;startFree();return;}
  show();step(0);}
 function step(k){if(!reviewing||!RV.need)return;if(k>=RV.pos.length){RV.need=false;RV.i=0;show();return;}
@@ -452,7 +471,7 @@ function judge(k){var r=RV.res[k],m=RV.moves[k],s=RV.pos[k].side,L=r.list;
  else if((c==='mistake'||c==='blunder'||c==='inaccuracy')&&loss>=10&&k>0&&(RV.cls[k-1]==='mistake'||RV.cls[k-1]==='blunder')&&after>=40)c='miss';
  RV.cls[k]=c;RV.acc[k]=Math.max(0,Math.min(100,103.1668*Math.exp(-.04354*loss)-3.1669));}
 function uciLine(list,n){return list.slice(0,n).map(uciMove).join('');}
-function who(side){return side===human?'你':'机器人';}
+function who(side){return side===(RV?RV.human:human)?'你':'机器人';}
 function sum(){var out='<table><tr><th></th><th>白（'+who(1)+'）</th><th>黑（'+who(-1)+'）</th></tr><tr class="acc"><td>准确率</td>';
  [0,1].forEach(function(c){var a=RV.acc.filter(function(v,i){return i%2===c;});out+='<td>'+(a.length?(a.reduce(function(x,y){return x+y;},0)/a.length).toFixed(1):'–')+'</td>';});out+='</tr>';
  Object.keys(CLS).forEach(function(k){out+='<tr><td><span class="ic" style="background:'+CLS[k][2]+'">'+CLS[k][1]+'</span>'+CLS[k][0]+'</td>';[0,1].forEach(function(c){out+='<td>'+RV.cls.filter(function(v,i){return v===k&&i%2===c;}).length+'</td>';});out+='</tr>';});
@@ -537,7 +556,19 @@ function rtap(s){if(demo)return;var F=RV&&RV.free;if(!F||!$('promo2').hidden)ret
   if(ms.length){fmove(ms[0]);return;}}
  RV.sel=(q.b[s]*q.side>0&&s!==RV.sel)?s:-1;drawSel();}
 function fmove(m){var F=RV.free,q=clone(F.pos[F.i]);make(q,m);F.pos=F.pos.slice(0,F.i+1);F.pos.push(q);F.moves=F.moves.slice(0,F.i);F.moves.push(m);F.i++;Object.keys(F.cache).forEach(function(k){if(+k>=F.i)delete F.cache[k];});RV.sel=-1;tone(m.c?150:260,m.c?.14:.07,.5);drawFree();think2();}
-function closeReview(){stopDemo();cancel();reviewing=false;RV=null;$('review').hidden=true;$('game').hidden=false;last=Date.now();draw();}
+function closeReview(){stopDemo();cancel();reviewing=false;RV=null;$('review').hidden=true;if(fromHistory){showHistory();return;}$('game').hidden=false;last=Date.now();draw();}
+function showHistory(){tick();reviewing=true;var a=games(),L=$('hlist'),w=0,l=0,d=0;L.innerHTML='';
+ a.forEach(function(g){if(/平局/.test(g.res))d++;else if(/你赢/.test(g.res))w++;else if(/机器人赢/.test(g.res))l++;
+  var c=document.createElement('div'),head=document.createElement('div'),info=document.createElement('div'),bar=document.createElement('div'),when=new Date(g.t);
+  c.className='game';bar.className='bar';info.className='dim';
+  head.innerHTML='<strong></strong>';head.firstChild.textContent=g.res;
+  info.textContent=(when.getMonth()+1)+'月'+when.getDate()+'日 '+when.getHours()+':'+('0'+when.getMinutes()).slice(-2)+' · 机器人 '+g.r+' · 你执'+(g.h>0?'白':'黑')+' · '+Math.ceil(g.m.length/2)+' 回合';
+  [['回顾',function(){openReview(false,g);}],['分析',function(){openReview(true,g);}],['删除',function(){if(this.textContent==='删除'){this.textContent='确认删除';return;}keep(games().filter(function(x){return x.id!==g.id;}));showHistory();}]].forEach(function(k){var b=document.createElement('button');b.className='btn';b.textContent=k[0];b.onclick=k[1];bar.appendChild(b);});
+  c.appendChild(head);c.appendChild(info);c.appendChild(bar);L.appendChild(c);});
+ $('hsum').textContent=a.length?'共 '+a.length+' 局 · 胜 '+w+' · 负 '+l+' · 平 '+d:'还没有记录。下完一局后会自动保存到这里。';
+ $('game').hidden=true;$('history').hidden=false;}
+$('hbtn').onclick=showHistory;
+$('hback').onclick=function(){reviewing=false;$('history').hidden=true;$('game').hidden=false;last=Date.now();draw();};
 $('rv').onclick=function(){openReview(false);};$('an').onclick=function(){openReview(true);};$('back').onclick=closeReview;
 $('mode').onclick=function(){if(RV.free){cancel();RV.free=null;RV.sel=-1;$('promo2').hidden=true;if(!RV.res[RV.pos.length-1]){RV.need=true;RV.res=[];RV.cls=[];RV.acc=[];if(!RV.moves.length){closeReview();return;}show();step(0);}else show();}else{cancel();startFree();}};
 $('first').onclick=function(){nav(function(){return 0;});};$('prev').onclick=function(){nav(function(i){return i-1;});};
@@ -616,8 +647,9 @@ function moveList(){var box=$('rvmoves'),F=RV.free,list=F?F.moves:RV.moves,at=F?
   b.onclick=function(){stopDemo();nav(function(){return k+1;});};box.appendChild(b);});
  var on=box.querySelector('.on');if(on)box.scrollLeft=on.offsetLeft-box.offsetLeft-box.clientWidth/2;}
 sfNote();
-try{var S=JSON.parse(localStorage.getItem('chess1'));if(S){human=S.h;if(NAMES[S.r])rating=S.r;if(S.tc!==undefined)tc=S.tc;else tc=0;if(S.s===false)sound=false;resetClocks();S.m.forEach(function(a){var m=find(a[0],a[1],a[2]);if(m)push(m);});if(S.c){clk={1:S.c[0],'-1':S.c[1]};flag=S.fl||0;resigned=!!S.rs;}}}catch(e){}
-$('lv').value=rating;$('tc').value=tc;level();status();draw();bot();
+try{var S=JSON.parse(localStorage.getItem('chess1'));if(S){restoring=true;gid=S.g||Date.now();human=S.h;if(NAMES[S.r])rating=S.r;if(S.tc!==undefined)tc=S.tc;else tc=0;if(S.s===false)sound=false;resetClocks();S.m.forEach(function(a){var m=find(a[0],a[1],a[2]);if(m)push(m);});if(S.c){clk={1:S.c[0],'-1':S.c[1]};flag=S.fl||0;resigned=!!S.rs;}}}catch(e){}
+restoring=false;
+$('lv').value=rating;$('tc').value=tc;level();status();if(over)record();draw();bot();
 </script>
 </body>
 </html>
