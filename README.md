@@ -11,4 +11,5 @@
 低分档使用本项目自带的引擎。1400 分以上、回顾和分析使用
 [Stockfish 18](https://stockfishchess.org/) 的网页版
 [stockfish.js](https://github.com/nmrugg/stockfish.js)（GPLv3）。
+页面里可选完整版（超过 100MB）。
 发布时由工作流从 npm 下载，源代码见上述链接。

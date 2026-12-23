@@ -19,7 +19,7 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - name: Fetch Stockfish 18 (lite, single-threaded)
+      - name: Fetch Stockfish 18 (lite and full, single-threaded)
         run: |
           npm pack stockfish@18.0.8
           tar -xzf stockfish-18.0.8.tgz
@@ -30,6 +30,12 @@ jobs:
           # the engine looks for a .wasm with the same name as the script
           cp "$js" site/stockfish/stockfish.js
           cp "$wasm" site/stockfish/stockfish.wasm
+          fjs=$(find package -name 'stockfish-18-single.js' | head -n1)
+          fwasm=$(find package -name 'stockfish-18-single.wasm' | head -n1)
+          test -n "$fjs" && test -n "$fwasm"
+          cp "$fjs" site/stockfish/full.js
+          cp "$fwasm" site/stockfish/full.wasm
+          ls -l site/stockfish
           find package -maxdepth 1 -iname 'copying*' -exec cp {} site/stockfish/ \;
           cp index.html site/
       - uses: actions/configure-pages@v5
