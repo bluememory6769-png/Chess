@@ -74,6 +74,8 @@ button.btn.demo{flex:none;background:var(--line)}#lines button{display:block;wid
 .grid ~ #arrow,#arrow{inset:auto;left:6px;top:6px;width:calc(100% - 12px);height:calc(100% - 12px)}
 .sq svg{filter:drop-shadow(0 2px 1.5px rgba(0,0,0,.35))}
 .sq i{font-weight:700;opacity:.9}
+#watch{display:flex;flex-direction:column;gap:8px}#watch[hidden]{display:none}#wstatus{font-weight:600;text-align:center}
+.sq.hint{box-shadow:inset 0 0 0 4px #29b6f6,inset 0 0 14px 4px rgba(41,182,246,.8)}
 </style>
 </head>
 <body>
@@ -88,8 +90,8 @@ button.btn.demo{flex:none;background:var(--line)}#lines button{display:block;wid
 <div id="status" aria-live="polite"></div>
 <div id="promo" hidden></div>
 <div class="bar"><button class="btn main" id="nw">执白新局</button><button class="btn" id="nb">执黑新局</button><button class="btn" id="undo">悔棋</button><button class="btn" id="snd"></button></div>
-<div class="bar"><button class="btn main" id="rv">游戏回顾</button><button class="btn" id="an">分析</button><button class="btn" id="rs">认输</button></div>
-<div class="bar"><button class="btn" id="hbtn">对局历史</button></div>
+<div class="bar"><button class="btn main" id="rv">游戏回顾</button><button class="btn" id="an">分析</button><button class="btn" id="hint">提示</button><button class="btn" id="rs">认输</button></div>
+<div class="bar"><button class="btn" id="hbtn">对局历史</button><button class="btn" id="wbtn">机器人对战</button></div>
 <section class="set">
 <label for="lv"><span id="lvname"></span><b id="lvnum"></b></label>
 <input type="range" id="lv" min="200" max="3200" step="200">
@@ -103,6 +105,18 @@ button.btn.demo{flex:none;background:var(--line)}#lines button{display:block;wid
 <div class="top"><button class="btn" id="hback">← 返回</button><strong>对局历史</strong></div>
 <div id="hsum" class="dim"></div>
 <div id="hlist"></div>
+</main>
+<main id="watch" hidden>
+<div class="top"><button class="btn" id="wback">← 返回</button><strong>机器人对战</strong></div>
+<section class="set">
+<label for="wb"><span>黑方分数</span><select id="wb"></select></label>
+<label for="ww"><span>白方分数</span><select id="ww"></select></label>
+<label for="wsp"><span>播放速度</span><select id="wsp"><option value="2000">慢</option><option value="900" selected>正常</option><option value="200">快</option></select></label>
+</section>
+<div id="wboard" class="grid"></div>
+<div id="wstatus" aria-live="polite"></div>
+<div class="bar"><button class="btn main" id="wgo"></button><button class="btn" id="wnew">重新开局</button><button class="btn" id="wrev">回顾</button></div>
+<div id="wmoves" class="dim"></div>
 </main>
 <main id="review" hidden>
 <div class="top"><button class="btn" id="back">← 返回</button><strong id="rvtitle"></strong><button class="btn" id="mode"></button></div>
@@ -292,10 +306,10 @@ function svg(v){var w=v>0,f=w?'url(#pw)':'url(#pb)',st=w?'#3a2f24':'#0d0a08',l=w
 var NAMES={200:'刚学会',400:'新手',600:'初级',800:'入门',1000:'进阶',1200:'中级',1400:'熟练',1600:'高手',1800:'高手+',2000:'专家',2200:'大师',2400:'大师+',2600:'特级大师',2800:'世界冠军',3000:'超人',3200:'Stockfish 满力'};
 var $=function(i){return document.getElementById(i);};
 var tc=10,clk={1:6e5,'-1':6e5},flag=0,sound=true,last=Date.now(),ac=null,resigned=false,loading=false,human=1,rating=600,hist=[],p=newPos(),sel=-1,thinking=false,over='',token=0,worker=null;
-function save(){record();try{localStorage.setItem('chess1',JSON.stringify({g:gid,h:human,r:rating,tc:tc,c:[clk[1],clk[-1]],fl:flag,rs:resigned,s:sound,m:hist.map(function(x){return[x.f,x.t,x.pr];})}));}catch(e){}}
+function save(){record();try{localStorage.setItem('chess1',JSON.stringify({g:gid,hn:hints,h:human,r:rating,tc:tc,c:[clk[1],clk[-1]],fl:flag,rs:resigned,s:sound,m:hist.map(function(x){return[x.f,x.t,x.pr];})}));}catch(e){}}
 function find(f,t,pr){return legal(p).filter(function(m){return m.f===f&&m.t===t&&m.pr===pr;})[0];}
 function sqn(s){return 'abcdefgh'[s&7]+(8-(s>>4));}
-var gid=Date.now(),restoring=false,fromHistory=false;
+var hints=3,hint=null,hintAt=-1,gid=Date.now(),restoring=false,fromHistory=false;
 function games(){try{var a=JSON.parse(localStorage.getItem('chessHist'));return Array.isArray(a)?a:[];}catch(e){return[];}}
 function keep(a){try{localStorage.setItem('chessHist',JSON.stringify(a.slice(0,200)));}catch(e){}}
 // a finished (or abandoned) game is stored once; undoing a finished game takes it out again
@@ -328,10 +342,13 @@ function draw(){var B=$('board'),lm=hist[hist.length-1];B.innerHTML='';
   if(lm&&(lm.f===s||lm.t===s))c+=' last';if(sel===s)c+=' sel';
   if(Math.abs(v)===6&&v*p.side>0&&inCheck(p,p.side))c+=' chk';
   if(targets.some(function(m){return m.t===s;}))c+=v?' cap':' dot';
+  if(hint&&hintAt===hist.length&&(hint.f===s||hint.t===s))c+=' hint';
   e.className=c;e.id='s'+s;e.setAttribute('aria-label',sqn(s));
   e.innerHTML=(v?svg(v):'')+((n&7)===0?'<i class="r">'+sqn(s)[1]+'</i>':'')+(n>=56?'<i class="f">'+sqn(s)[0]+'</i>':'');
   e.onclick=tap.bind(null,s);B.appendChild(e);}
  $('status').textContent=over||(thinking?'机器人思考中…':(inCheck(p,p.side)?'将军！':'')+'轮到你走');
+ if(!over&&!thinking&&hintAt===hist.length)$('status').textContent=hint?'提示：'+['','兵','马','象','车','后','王'][Math.abs(hint.p)]+' '+sqn(hint.f)+' → '+sqn(hint.t):'正在想提示…';
+ $('hint').textContent='提示（'+hints+'）';$('hint').disabled=!!over||thinking||p.side!==human||!hints||hintAt===hist.length;
  var M=$('moves'),t='';hist.forEach(function(h,i){if(i%2===0)t+='<span>'+(i/2+1)+'. <b>'+h.san+'</b>'+(hist[i+1]?' <b>'+hist[i+1].san+'</b>':'')+'</span>';});M.innerHTML=t||'<span>走第一步开始对局</span>';M.scrollLeft=M.scrollWidth;
  $('rv').hidden=!over||!hist.length;$('rs').disabled=!!over||!hist.length;$('rs').textContent='认输';armed=0;
  $('undo').disabled=resigned||!!flag||!hist.some(function(h,i){return i%2===(human>0?0:1);});
@@ -367,8 +384,9 @@ function bot(){if(over||p.side===human)return;thinking=true;draw();var id=++toke
    worker=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));}
   worker.onmessage=function(e){if(e.data.id===id)done(e.data.m);};
   worker.onerror=function(){worker=null;local();};worker.postMessage(msg);}catch(e){local();}}
-function stop(){token++;sfCancel('bot');thinking=false;if(worker){worker.terminate();worker=null;}sel=-1;$('promo').hidden=true;}
-function fresh(h){stop();if(!over&&hist.length>=(human>0?1:2))record('未下完');gid=Date.now();human=h;hist=[];p=newPos();over='';flag=0;resigned=false;resetClocks();last=Date.now();save();draw();bot();}
+function clearHint(){hint=null;hintAt=-1;}
+function stop(){clearHint();token++;sfCancel('bot');thinking=false;if(worker){worker.terminate();worker=null;}sel=-1;$('promo').hidden=true;}
+function fresh(h){hints=3;stop();if(!over&&hist.length>=(human>0?1:2))record('未下完');gid=Date.now();human=h;hist=[];p=newPos();over='';flag=0;resigned=false;resetClocks();last=Date.now();save();draw();bot();}
 function level(){$('lvnum').textContent=rating;$('lvname').textContent='机器人分数 · '+NAMES[rating];}
 $('lv').oninput=function(){rating=+this.value;level();players();save();};
 $('tc').onchange=function(){tc=+this.value;if(!flag){resetClocks();last=Date.now();}save();clocks();};
@@ -451,13 +469,13 @@ function own(q,maxD,ms,cb,id){function local(){setTimeout(function(){if(id===rid
  try{if(!rw){var src=$('core').textContent+';onmessage=function(e){var d=e.data;postMessage({id:d.id,r:analyze(d.p,d.d,d.ms)});};';rw=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));}
   rw.onmessage=function(e){if(e.data.id===rid&&e.data.id===id)cb(e.data.r);};rw.onerror=function(){rw=null;local();};rw.postMessage({id:id,p:q,d:maxD,ms:ms});}catch(e){local();}}
 function cancel(){rid++;sfCancel('an');if(rw){rw.terminate();rw=null;}}
-function openReview(analysis,old){if(!old&&!hist.length&&!analysis)return;tick();reviewing=true;cancel();fromHistory=!!old;
+function openReview(analysis,old){if(!old&&!hist.length&&!analysis)return;tick();clearHint();reviewing=true;cancel();fromHistory=!!old;
  var H=old?old.h:human,result=old?old.res:over,list=hist;
  if(old){var t=newPos();list=[];old.m.forEach(function(a){var m=legal(t).filter(function(x){return x.f===a[0]&&x.t===a[1]&&x.pr===a[2];})[0];if(m){list.push({m:m});make(t,m);}});}
  var q=newPos(),pos=[clone(q)],moves=[],line=[],opening='',book=0;
  list.forEach(function(h){var m=h.m;moves.push(m);make(q,m);pos.push(clone(q));line.push(uci(m));var s=line.join(' ');
   var hit=OPEN.filter(function(o){return(o[1]+' ').indexOf(s+' ')===0;});if(hit.length&&book===line.length-1){book=line.length;var ex=OPEN.filter(function(o){return(s+' ').indexOf(o[1]+' ')===0;});ex.sort(function(a,b){return b[1].length-a[1].length;});if(ex[0])opening=ex[0][0];}});
- RV={pos:pos,moves:moves,res:[],cls:[],acc:[],i:0,book:book,opening:opening,human:H,flip:H<0,free:null,sel:-1,draw:result.indexOf('平局')>=0,need:!analysis};
+ RV={pos:pos,moves:moves,res:[],cls:[],acc:[],i:0,book:book,opening:opening,human:H,bots:!!(old&&old.bots),back:old&&old.back,flip:H<0,free:null,sel:-1,draw:result.indexOf('平局')>=0,need:!analysis};
  $('game').hidden=true;$('history').hidden=true;$('review').hidden=false;$('promo2').hidden=true;
  if(analysis){RV.i=moves.length;startFree();return;}
  show();step(0);}
@@ -485,8 +503,8 @@ function judge(k){var r=RV.res[k],m=RV.moves[k],s=RV.pos[k].side,L=r.list;
  else if((c==='mistake'||c==='blunder'||c==='inaccuracy')&&loss>=10&&k>0&&(RV.cls[k-1]==='mistake'||RV.cls[k-1]==='blunder')&&after>=40)c='miss';
  RV.cls[k]=c;RV.acc[k]=Math.max(0,Math.min(100,103.1668*Math.exp(-.04354*loss)-3.1669));}
 function uciLine(list,n){return list.slice(0,n).map(uciMove).join('');}
-function who(side){return side===(RV?RV.human:human)?'你':'机器人';}
-function sum(){var out='<table><tr><th></th><th>白（'+who(1)+'）</th><th>黑（'+who(-1)+'）</th></tr><tr class="acc"><td>准确率</td>';
+function who(side){if(RV&&RV.bots)return side>0?'白机器人':'黑机器人';return side===(RV?RV.human:human)?'你':'机器人';}
+function sum(){var out='<table><tr><th></th><th>'+(RV.bots?who(1):'白（'+who(1)+'）')+'</th><th>'+(RV.bots?who(-1):'黑（'+who(-1)+'）')+'</th></tr><tr class="acc"><td>准确率</td>';
  [0,1].forEach(function(c){var a=RV.acc.filter(function(v,i){return i%2===c;});out+='<td>'+(a.length?(a.reduce(function(x,y){return x+y;},0)/a.length).toFixed(1):'–')+'</td>';});out+='</tr>';
  Object.keys(CLS).forEach(function(k){out+='<tr><td><span class="ic" style="background:'+CLS[k][2]+'">'+CLS[k][1]+'</span>'+CLS[k][0]+'</td>';[0,1].forEach(function(c){out+='<td>'+RV.cls.filter(function(v,i){return v===k&&i%2===c;}).length+'</td>';});out+='</tr>';});
  return out+'</table>';}
@@ -570,8 +588,8 @@ function rtap(s){if(demo)return;var F=RV&&RV.free;if(!F||!$('promo2').hidden)ret
   if(ms.length){fmove(ms[0]);return;}}
  RV.sel=(q.b[s]*q.side>0&&s!==RV.sel)?s:-1;drawSel();}
 function fmove(m){var F=RV.free,q=clone(F.pos[F.i]);make(q,m);F.pos=F.pos.slice(0,F.i+1);F.pos.push(q);F.moves=F.moves.slice(0,F.i);F.moves.push(m);F.i++;Object.keys(F.cache).forEach(function(k){if(+k>=F.i)delete F.cache[k];});RV.sel=-1;tone(m.c?150:260,m.c?.14:.07,.5);drawFree();think2();}
-function closeReview(){stopDemo();cancel();reviewing=false;RV=null;$('review').hidden=true;if(fromHistory){showHistory();return;}$('game').hidden=false;last=Date.now();draw();}
-function showHistory(){tick();reviewing=true;var a=games(),L=$('hlist'),w=0,l=0,d=0;L.innerHTML='';
+function closeReview(){var back=RV&&RV.back;stopDemo();cancel();reviewing=false;RV=null;$('review').hidden=true;if(back){reviewing=true;back();return;}if(fromHistory){showHistory();return;}$('game').hidden=false;last=Date.now();draw();}
+function showHistory(){tick();clearHint();reviewing=true;var a=games(),L=$('hlist'),w=0,l=0,d=0;L.innerHTML='';
  a.forEach(function(g){if(/平局/.test(g.res))d++;else if(/你赢/.test(g.res))w++;else if(/机器人赢/.test(g.res))l++;
   var c=document.createElement('div'),head=document.createElement('div'),info=document.createElement('div'),bar=document.createElement('div'),when=new Date(g.t);
   c.className='game';bar.className='bar';info.className='dim';
@@ -661,12 +679,47 @@ function moveList(){var box=$('rvmoves'),F=RV.free,list=F?F.moves:RV.moves,at=F?
   b.onclick=function(){stopDemo();nav(function(){return k+1;});};box.appendChild(b);});
  var on=box.querySelector('.on');if(on)box.scrollLeft=on.offsetLeft-box.offsetLeft-box.clientWidth/2;}
 sfNote();
-try{var S=JSON.parse(localStorage.getItem('chess1'));if(S){restoring=true;gid=S.g||Date.now();human=S.h;if(NAMES[S.r])rating=S.r;if(S.tc!==undefined)tc=S.tc;else tc=0;if(S.s===false)sound=false;resetClocks();S.m.forEach(function(a){var m=find(a[0],a[1],a[2]);if(m)push(m);});if(S.c){clk={1:S.c[0],'-1':S.c[1]};flag=S.fl||0;resigned=!!S.rs;}}}catch(e){}
+try{var S=JSON.parse(localStorage.getItem('chess1'));if(S){restoring=true;gid=S.g||Date.now();if(S.hn!==undefined)hints=S.hn;human=S.h;if(NAMES[S.r])rating=S.r;if(S.tc!==undefined)tc=S.tc;else tc=0;if(S.s===false)sound=false;resetClocks();S.m.forEach(function(a){var m=find(a[0],a[1],a[2]);if(m)push(m);});if(S.c){clk={1:S.c[0],'-1':S.c[1]};flag=S.fl||0;resigned=!!S.rs;}}}catch(e){}
 restoring=false;
 function boardStyle(v){document.documentElement.setAttribute('data-board',v);$('board-style').value=v;}
 var bs='wood';try{bs=localStorage.getItem('chessBoard')||'wood';}catch(e){}boardStyle(bs);
 $('board-style').onchange=function(){boardStyle(this.value);try{localStorage.setItem('chessBoard',this.value);}catch(e){}};
 $('lv').value=rating;$('tc').value=tc;level();status();if(over)record();draw();bot();
+
+// ---- hint: the strongest engine's move, three per game ----
+$('hint').onclick=function(){if(over||thinking||p.side!==human||!hints)return;var at=hist.length,q=clone(p);hint=null;hintAt=at;draw();
+ ask(q,20,800,function(r){if(hintAt!==at||hist.length!==at||!r.list.length)return;hint=full(clone(p),r.list[0]);hints--;sel=-1;save();draw();},hist.map(function(h){return h.m;}),null,false);};
+// ---- bot against bot ----
+var W={q:newPos(),moves:[],keys:[],over:'',on:false,id:0,timer:0};
+function wresult(){var q=W.q,L=legal(q),k=key(q);
+ if(!L.length)return inCheck(q,q.side)?(q.side>0?'将死，黑方赢了':'将死，白方赢了'):'逼和，平局';
+ if(q.half>=100)return'50回合规则，平局';
+ if(W.keys.filter(function(x){return x===k;}).length>=2)return'同一局面出现三次，平局';
+ var rest=q.b.filter(function(v,i){var a=Math.abs(v);return !(i&136)&&a&&a!==6;}).map(Math.abs);
+ if(!rest.length||(rest.length===1&&(rest[0]===2||rest[0]===3)))return'子力不足，平局';
+ return W.moves.length>=400?'回合太多，判为平局':'';}
+function wdraw(){var B=$('wboard'),q=W.q,last=W.moves[W.moves.length-1];B.innerHTML='';
+ for(var n=0;n<64;n++){var s=(n>>3)*16+(n&7),v=q.b[s],e=document.createElement('div'),c='sq'+(((n>>3)+(n&7))%2?' d':'');
+  if(last&&(last.f===s||last.t===s))c+=' last';if(Math.abs(v)===6&&v*q.side>0&&inCheck(q,q.side))c+=' chk';
+  e.className=c;e.innerHTML=(v?svg(v):'')+((n&7)===0?'<i class="r">'+sqn(s)[1]+'</i>':'')+(n>=56?'<i class="f">'+sqn(s)[0]+'</i>':'');B.appendChild(e);}
+ $('wstatus').textContent=W.over||(W.on?(q.side>0?'白方':'黑方')+'思考中…':(W.moves.length?'已暂停':'选好分数后按开始'));
+ $('wgo').textContent=W.on?'暂停':(W.moves.length?'继续':'开始');$('wgo').disabled=!!W.over;$('wrev').disabled=!W.moves.length;
+ var t='';W.moves.forEach(function(m,i){t+=(i%2?' ':(i?'　':'')+(i/2+1)+'. ')+name(0,m);});$('wmoves').textContent=t;}
+function wpause(){W.on=false;W.id++;clearTimeout(W.timer);sfCancel('bot');}
+function wnext(){if(!W.on)return;var id=++W.id,q=clone(W.q),r=+$(q.side>0?'ww':'wb').value,t0=Date.now(),wait=+$('wsp').value;
+ function done(m){if(id!==W.id||!W.on)return;W.timer=setTimeout(function(){if(id!==W.id||!W.on)return;var x=m&&full(clone(W.q),m);if(!x){wpause();wdraw();return;}
+   W.keys.push(key(W.q));make(W.q,x);W.moves.push(x);tone(x.c?150:260,x.c?.14:.07,.5);W.over=wresult();if(W.over){W.on=false;ending();}wdraw();wnext();},Math.max(30,wait-(Date.now()-t0)));}
+ function own(){setTimeout(function(){if(id===W.id)done(think(clone(q),Math.min(r,1600),W.keys));},40);}
+ if(r<1400){own();return;}
+ sfReady.then(function(ok){if(id!==W.id)return;if(!ok){own();return;}t0=Date.now();sfBot(W.moves,r,Math.max(150,wait),function(s){done(fromUci(clone(W.q),s));});});}
+function wreset(){wpause();W.q=newPos();W.moves=[];W.keys=[];W.over='';wdraw();}
+function showWatch(){reviewing=true;$('game').hidden=true;$('watch').hidden=false;wdraw();}
+['ww','wb'].forEach(function(id){var S=$(id);Object.keys(NAMES).forEach(function(r){var o=document.createElement('option');o.value=r;o.textContent=r+' '+NAMES[r];S.appendChild(o);});S.value=id==='ww'?2000:1600;});
+$('wbtn').onclick=function(){tick();stop();cancel();unlock();showWatch();};
+$('wback').onclick=function(){wpause();reviewing=false;$('watch').hidden=true;$('game').hidden=false;last=Date.now();draw();bot();};
+$('wgo').onclick=function(){if(W.on){wpause();wdraw();return;}W.on=true;wdraw();wnext();};
+$('wnew').onclick=wreset;
+$('wrev').onclick=function(){wpause();$('watch').hidden=true;openReview(false,{h:1,bots:true,res:W.over,m:W.moves.map(function(m){return[m.f,m.t,m.pr];}),back:showWatch});};
 </script>
 </body>
 </html>
