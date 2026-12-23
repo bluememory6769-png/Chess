@@ -64,9 +64,22 @@ button.btn.demo{flex:none;background:var(--line)}#lines button{display:block;wid
 #history{display:flex;flex-direction:column;gap:8px}#history[hidden]{display:none}#hlist{display:flex;flex-direction:column;gap:8px}
 .game{background:var(--card);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}.game .btn{background:var(--line);padding:8px 4px}
 
+:root{--sl:#f0d9b5;--sd:#a9744f;--frame:#4a2f1d;--grain:repeating-linear-gradient(93deg,rgba(90,45,10,.09) 0 2px,transparent 2px 7px,rgba(255,240,210,.08) 7px 9px,transparent 9px 17px)}
+:root[data-board=green]{--sl:#ebecd0;--sd:#739552;--frame:#2f3b26;--grain:none}
+:root[data-board=blue]{--sl:#dee3e6;--sd:#6f93a8;--frame:#26404f;--grain:none}
+:root[data-board=marble]{--sl:#ecebe7;--sd:#8d8f94;--frame:#3b3c40;--grain:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.22) 42%,transparent 50%,transparent 68%,rgba(60,60,70,.09) 74%,transparent 80%)}
+.sq{background:var(--grain) var(--sl);color:var(--sd)}.sq.d{background:var(--grain) var(--sd);color:var(--sl)}.sq.chk{background:radial-gradient(circle,#ff4b3e 20%,#d9534f 55%,rgba(217,83,79,.35))}
+#promo .sq,#promo2 .sq{background:var(--sd)}
+#board,.grid{border:6px solid var(--frame);border-radius:8px;box-shadow:0 0 0 1px rgba(255,220,170,.25),0 8px 22px rgba(0,0,0,.45)}
+.grid ~ #arrow,#arrow{inset:auto;left:6px;top:6px;width:calc(100% - 12px);height:calc(100% - 12px)}
+.sq svg{filter:drop-shadow(0 2px 1.5px rgba(0,0,0,.35))}
+.sq i{font-weight:700;opacity:.9}
 </style>
 </head>
 <body>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
+<linearGradient id="pw" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#f6efe0"/><stop offset="1" stop-color="#cfc0a3"/></linearGradient>
+<linearGradient id="pb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6e655d"/><stop offset=".45" stop-color="#35302c"/><stop offset="1" stop-color="#141110"/></linearGradient></defs></svg>
 <main id="game">
 <div id="moves" aria-label="走法记录"></div>
 <div class="player"><div class="avatar" id="av0"></div><div class="who"><strong id="nm0"></strong><div class="taken" id="tk0"></div></div><div class="clock" id="ck0"></div></div>
@@ -80,6 +93,7 @@ button.btn.demo{flex:none;background:var(--line)}#lines button{display:block;wid
 <section class="set">
 <label for="lv"><span id="lvname"></span><b id="lvnum"></b></label>
 <input type="range" id="lv" min="200" max="3200" step="200">
+<label for="board-style"><span>棋盘样式</span><select id="board-style"><option value="wood">胡桃木</option><option value="green">经典绿</option><option value="blue">海洋蓝</option><option value="marble">大理石</option></select></label>
 <label for="tc"><span>计时器（每方）</span><select id="tc"><option value="0">关闭</option><option value="1">1 分钟</option><option value="3">3 分钟</option><option value="5">5 分钟</option><option value="10">10 分钟</option><option value="30">30 分钟</option></select></label>
 <label for="full"><span>完整版引擎（超过 100MB，建议用 Wi-Fi）</span><input type="checkbox" id="full"></label>
 <div class="dim" id="sfs" aria-live="polite"></div>
@@ -267,14 +281,14 @@ function analyze(p,maxD,ms){
 </script>
 <script>
 var PATH=['',
-'<circle cx="22.5" cy="13" r="6"/><path d="M17 19h11l-2 4c1 7 4 9 7 13H12c3-4 6-6 7-13z"/><path d="M10 36h25v5H10z"/>',
-'<path d="M13 36c0-9 8-11 9-16l-8 5-5-4 7-10 4-2 1-5 4 4c9 2 12 12 10 28z"/><path d="M10 36h27v5H10z"/><circle class="e" cx="19" cy="14" r="1.6"/>',
-'<circle cx="22.5" cy="7" r="3"/><path d="M22.5 10c-13 9-10 17-5 21l-3 5h16l-3-5c5-4 8-12-5-21z"/><path d="M10 36h25v5H10z"/><path class="l" d="M22.5 17v9M18 21.5h9"/>',
-'<path d="M11 8h5v4h4V8h5v4h4V8h5v10l-4 3v11l4 4H11l4-4V21l-4-3z"/><path d="M9 36h27v5H9z"/>',
-'<path d="M12 36L7 14l8 10 2-15 5.500 14L28 9l2 15 8-10-5 22z"/><circle cx="7" cy="12" r="3"/><circle cx="17" cy="7" r="3"/><circle cx="28" cy="7" r="3"/><circle cx="38" cy="12" r="3"/><path d="M11 36h23v5H11z"/>',
-'<path class="l k" d="M22.5 3v11M18 7h9"/><path d="M22.5 14c4-6 7-1 4 5 8-7 17 2 11 9l-5 8H12.500l-5-8c-6-7 3-16 11-9-3-6 0-11 4-5z"/><path d="M11 36h23v5H11z"/>'];
-function svg(v){var w=v>0,f=w?'#fff':'#222',s=w?'#222':'#000',l=w?'#222':'#eee';
- return '<svg viewBox="0 0 45 45"><g fill="'+f+'" stroke="'+s+'" stroke-width="1.6" stroke-linejoin="round">'+PATH[Math.abs(v)].replace('class="l k"','fill="none" style="stroke:'+s+';stroke-width:3"').replace('class="l"','fill="none" style="stroke:'+l+'"').replace('class="e"','style="fill:'+l+';stroke:none"')+'</g></svg>';}
+'<path d="M16.5 17.5h12q1.5 0 1.5 1.5t-1.5 1.5H26c0 6 3 9.5 6 13.5H13c3-4 6-7.5 6-13.5h-2.5Q15 20.5 15 19t1.5-1.5z"/><circle cx="22.5" cy="12" r="6.2"/><path d="M10 36.5q0-2.5 3-2.5h19q3 0 3 2.5V40q0 1-1 1H11q-1 0-1-1z"/><path class="l" d="M12 37.5h21"/>',
+'<path d="M14 34c0-8 7-11 9-16-3 2-6 3-8 5.5-2 1.5-6-1-5-4L18 9l1-5 4.5 3.5C33 9 36.5 21 32 34z"/><path class="l" d="M25 11c5 4 6.500 11 4.500 19"/><circle class="e" cx="19" cy="13.5" r="1.5"/><path d="M10 36.5q0-2.5 3-2.5h19q3 0 3 2.5V40q0 1-1 1H11q-1 0-1-1z"/><path class="l" d="M12 37.5h21"/>',
+'<path d="M17 30h11l4 4H13z"/><path d="M22.5 8.500C14 15 12.500 21 17 27h11c4.500-6 3-12-5.500-18.500z"/><path d="M15.500 27h14v3.500h-14z"/><circle cx="22.5" cy="6" r="2.8"/><path class="l" d="M22.500 15v8M18.500 19h8"/><path d="M10 36.5q0-2.5 3-2.5h19q3 0 3 2.5V40q0 1-1 1H11q-1 0-1-1z"/><path class="l" d="M12 37.5h21"/>',
+'<path d="M15 18h15l2 16H13z"/><path d="M11 7h5v4h4V7h5v4h4V7h5v9l-4 4H15l-4-4z"/><path class="l" d="M15 20h15M14 31h17"/><path d="M10 36.5q0-2.5 3-2.5h19q3 0 3 2.5V40q0 1-1 1H11q-1 0-1-1z"/><path class="l" d="M12 37.5h21"/>',
+'<path d="M12 29L7.500 13l8 9L17 8l5.500 13L28 8l1.500 14 8-9L33 29z"/><path d="M12 29h21l-1 5H13z"/><circle cx="7.500" cy="11.500" r="2.800"/><circle cx="17" cy="6.500" r="2.800"/><circle cx="28" cy="6.500" r="2.800"/><circle cx="37.500" cy="11.500" r="2.800"/><path class="l" d="M13.500 31.500h18"/><path d="M10 36.5q0-2.5 3-2.5h19q3 0 3 2.5V40q0 1-1 1H11q-1 0-1-1z"/><path class="l" d="M12 37.5h21"/>',
+'<path d="M22.500 15c3-5 8-4 6 3 6-5 14 0 10 7l-6 9h-20l-6-9c-4-7 4-12 10-7-2-7 3-8 6-3z"/><path d="M21 2.500h3V6h3.500v3H24v5h-3V9h-3.500V6H21z"/><path class="l" d="M22.500 18v13M14 31h17"/><path d="M10 36.5q0-2.5 3-2.5h19q3 0 3 2.5V40q0 1-1 1H11q-1 0-1-1z"/><path class="l" d="M12 37.5h21"/>'];
+function svg(v){var w=v>0,f=w?'url(#pw)':'url(#pb)',st=w?'#3a2f24':'#0d0a08',l=w?'#8a7a66':'#b9aea0';
+ return '<svg viewBox="0 0 45 45"><g fill="'+f+'" stroke="'+st+'" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round">'+PATH[Math.abs(v)].replace(/class="l"/g,'fill="none" style="stroke:'+l+'"').replace('class="e"','style="fill:'+(w?'#3a2f24':'#e8ded0')+';stroke:none"')+'</g></svg>';}
 var NAMES={200:'刚学会',400:'新手',600:'初级',800:'入门',1000:'进阶',1200:'中级',1400:'熟练',1600:'高手',1800:'高手+',2000:'专家',2200:'大师',2400:'大师+',2600:'特级大师',2800:'世界冠军',3000:'超人',3200:'Stockfish 满力'};
 var $=function(i){return document.getElementById(i);};
 var tc=10,clk={1:6e5,'-1':6e5},flag=0,sound=true,last=Date.now(),ac=null,resigned=false,loading=false,human=1,rating=600,hist=[],p=newPos(),sel=-1,thinking=false,over='',token=0,worker=null;
@@ -649,6 +663,9 @@ function moveList(){var box=$('rvmoves'),F=RV.free,list=F?F.moves:RV.moves,at=F?
 sfNote();
 try{var S=JSON.parse(localStorage.getItem('chess1'));if(S){restoring=true;gid=S.g||Date.now();human=S.h;if(NAMES[S.r])rating=S.r;if(S.tc!==undefined)tc=S.tc;else tc=0;if(S.s===false)sound=false;resetClocks();S.m.forEach(function(a){var m=find(a[0],a[1],a[2]);if(m)push(m);});if(S.c){clk={1:S.c[0],'-1':S.c[1]};flag=S.fl||0;resigned=!!S.rs;}}}catch(e){}
 restoring=false;
+function boardStyle(v){document.documentElement.setAttribute('data-board',v);$('board-style').value=v;}
+var bs='wood';try{bs=localStorage.getItem('chessBoard')||'wood';}catch(e){}boardStyle(bs);
+$('board-style').onchange=function(){boardStyle(this.value);try{localStorage.setItem('chessBoard',this.value);}catch(e){}};
 $('lv').value=rating;$('tc').value=tc;level();status();if(over)record();draw();bot();
 </script>
 </body>
