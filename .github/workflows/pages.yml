@@ -19,7 +19,7 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - name: Fetch Stockfish 18 (lite and full, single-threaded)
+      - name: Fetch Stockfish 18 (lite and full, single- and multi-threaded)
         run: |
           npm pack stockfish@18.0.8
           tar -xzf stockfish-18.0.8.tgz
@@ -35,9 +35,20 @@ jobs:
           test -n "$fjs" && test -n "$fwasm"
           cp "$fjs" site/stockfish/full.js
           cp "$fwasm" site/stockfish/full.wasm
+          for pair in stockfish-18-lite:mt stockfish-18:fullmt; do
+            src=${pair%:*}; dst=${pair#*:}
+            j=$(find package -name "$src.js" | head -n1); m=$(find package -name "$src.wasm" | head -n1)
+            test -n "$j" && test -n "$m"
+            cp "$j" site/stockfish/$dst.js
+            cp "$m" site/stockfish/$dst.wasm
+          done
           ls -l site/stockfish
           find package -maxdepth 1 -iname 'copying*' -exec cp {} site/stockfish/ \;
-          cp index.html site/
+          cp index.html sw.js site/
+      - name: Test the real engines in Chrome
+        run: |
+          npm install --no-save --silent puppeteer-core@23.11.1
+          node test/engines.js
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

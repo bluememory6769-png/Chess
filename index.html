@@ -348,17 +348,32 @@ $('undo').onclick=function(){tick();if(flag||resigned)return;stop();do{pop();}wh
 // ---- Stockfish 18 (UCI, runs in its own worker) ----
 var FULL=false;try{FULL=localStorage.getItem('chessFull')==='1';}catch(e){}
 var SF={w:null,state:'loading',on:null,chain:Promise.resolve(),kind:null,gen:{bot:0,an:0}};
-function sfNote(){var n=FULL?'完整版':'轻量版',t={loading:'Stockfish 18 '+n+'加载中（'+(FULL?'超过 100MB，请耐心等':'约 7MB')+'）…',ok:'Stockfish 18 '+n+'已就绪',fail:'Stockfish 18 加载失败，暂时使用内置机器人'}[SF.state];
+function sfNote(){var n=FULL?'完整版':'轻量版',t={loading:'Stockfish 18 '+n+'加载中（'+(FULL?'超过 100MB，请耐心等':'约 7MB')+'）…',ok:'Stockfish 18 '+n+'已就绪（'+(SF.threads>1?SF.threads+' 核同时计算':'单核')+'）',fail:'Stockfish 18 加载失败，暂时使用内置机器人'}[SF.state];
  if(SF.fell&&SF.state!=='fail')t='完整版加载失败，已改用轻量版。'+t;$('sfs').textContent=t;}
-// load the chosen build; if the full one fails, fall back to the lite one
-var sfReady=new Promise(function(res){function load(full){var timer,w,over=false;
-  function done(ok){if(over)return;over=true;clearTimeout(timer);if(!ok){if(w)w.terminate();if(full){SF.fell=true;FULL=false;sfNote();load(false);return;}}SF.state=ok?'ok':'fail';sfNote();res(ok);}
-  try{w=SF.w=new Worker(full?'stockfish/full.js':'stockfish/stockfish.js');}catch(e){setTimeout(function(){done(false);},0);return;}
-  timer=setTimeout(function(){done(false);},full?900000:90000);
-  w.onerror=function(){done(false);};
-  w.onmessage=function(e){var s=String(e.data);if(s==='uciok')w.postMessage('isready');else if(s==='readyok'&&!over)done(true);else if(SF.on)SF.on(s);};
+// several CPU cores need the page to be "cross-origin isolated"; sw.js arranges that after one reload
+var isolation=new Promise(function(res){var sw=navigator.serviceWorker,tried=false;
+ try{tried=sessionStorage.getItem('chessIso')==='1';}catch(e){tried=true;}
+ if(window.crossOriginIsolated||!sw){res();return;}
+ sw.register('sw.js').then(function(){return sw.ready;}).then(function(){if(tried){res();return;}
+  try{sessionStorage.setItem('chessIso','1');}catch(e){res();return;}save();location.reload();}).catch(function(){res();});
+ setTimeout(res,6000);});
+var THREADS=Math.max(2,Math.min(4,(navigator.hardwareConcurrency||4)-1));
+// try the fastest build first and fall back one step at a time
+var sfReady=new Promise(function(res){isolation.then(function(){
+ var mt=!!window.crossOriginIsolated&&typeof SharedArrayBuffer!=='undefined',list=[];
+ if(FULL){if(mt)list.push({f:'fullmt',full:true,n:THREADS});list.push({f:'full',full:true,n:1});}
+ if(mt)list.push({f:'mt',n:THREADS});list.push({f:'stockfish',n:1});
+ var wanted=FULL;
+ function load(k){var c=list[k],timer,w,over=false;
+  if(!c){SF.state='fail';sfNote();res(false);return;}
+  FULL=!!c.full;SF.fell=wanted&&!FULL;SF.threads=c.n;sfNote();
+  function done(ok){if(over)return;over=true;clearTimeout(timer);if(!ok){if(w)w.terminate();load(k+1);return;}SF.state='ok';sfNote();res(true);}
+  try{w=SF.w=new Worker('stockfish/'+c.f+'.js');}catch(e){setTimeout(function(){done(false);},0);return;}
+  timer=setTimeout(function(){done(false);},c.full?900000:60000);
+  w.onerror=function(e){if(e.preventDefault)e.preventDefault();done(false);};
+  w.onmessage=function(e){var s=String(e.data);if(s==='uciok'){if(c.n>1)w.postMessage('setoption name Threads value '+c.n);w.postMessage('isready');}else if(s==='readyok'&&!over)done(true);else if(SF.on)SF.on(s);};
   w.postMessage('uci');}
- load(FULL);});
+ load(0);});});
 $('full').checked=FULL;
 // the page reloads to swap engines; the game in progress is saved first
 $('full').onchange=function(){try{localStorage.setItem('chessFull',this.checked?'1':'0');}catch(e){}tick();save();location.reload();};

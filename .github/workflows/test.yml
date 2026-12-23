@@ -1,0 +1,19 @@
+name: Test engines
+on:
+  push:
+    branches: [multithread]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the site and test it
+        run: |
+          python3 - <<'PY'
+          import re, subprocess
+          y = open('.github/workflows/pages.yml').read()
+          body = y[y.index('        run: |\n') + len('        run: |\n'):y.index('      - uses: actions/configure-pages')]
+          body = body.replace('      - name: Test the real engines in Chrome\n        run: |\n', '')
+          open('/tmp/build.sh', 'w').write('set -e\n' + '\n'.join(l[10:] for l in body.split('\n')))
+          PY
+          bash /tmp/build.sh
