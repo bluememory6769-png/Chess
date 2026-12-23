@@ -764,7 +764,7 @@ if($('wst').checked)setTimeout(wreset,0);
 $('wrev').onclick=function(){wpause();$('watch').hidden=true;openReview(false,{h:1,bots:true,res:W.over,m:W.moves.map(function(m){return[m.f,m.t,m.pr];}),back:showWatch});};
 
 // ---- set up any position ----
-var ED={b:fromFEN('').b.slice(),pick:5,flip:false};
+var ED={b:fromFEN('').b.slice(),pick:5};
 function eload(){try{var f=localStorage.getItem('chessEdit');if(f){var q=fromFEN(f);ED.b=q.b;$('eside').value=q.side>0?'w':'b';}}catch(e){}}
 // the board as a position; castling is allowed when king and rook still stand on their home squares
 function epos(){var q=newPos();q.b=ED.b.slice();q.side=$('eside').value==='w'?1:-1;for(var i=0;i<120;i++){if(q.b[i]===6)q.k.w=i;if(q.b[i]===-6)q.k.bl=i;}
@@ -775,7 +775,7 @@ function eerror(q){var names=['白方','黑方'];for(var k=0;k<2;k++){var side=k
   if(Math.max(0,n[2]-2)+Math.max(0,n[3]-2)+Math.max(0,n[4]-2)+Math.max(0,n[5]-1)>8-n[1])return names[k]+'的棋子太多了，不可能在正常对局中出现。';}
  if(inCheck(q,-q.side))return'轮到'+(q.side>0?'白':'黑')+'方走，但对方的王正在被将军（两个王也不能挨着）。';
  if(!legal(q).length)return'这个局面已经将死或逼和了，没有棋可走。';return'';}
-function edraw(){var B=$('eboard');B.innerHTML='';for(var n=0;n<64;n++){(function(n){var i=ED.flip?63-n:n,s=(i>>3)*16+(i&7),v=ED.b[s],e=document.createElement('button');e.className='sq'+(((n>>3)+(n&7))%2?' d':'');e.setAttribute('aria-label',sqn(s));
+function edraw(){var B=$('eboard');B.innerHTML='';for(var n=0;n<64;n++){(function(n){var s=(n>>3)*16+(n&7),v=ED.b[s],e=document.createElement('button');e.className='sq'+(((n>>3)+(n&7))%2?' d':'');e.setAttribute('aria-label',sqn(s));
    e.innerHTML=(v?svg(v):'')+((n&7)===0?'<i class="r">'+sqn(s)[1]+'</i>':'')+(n>=56?'<i class="f">'+sqn(s)[0]+'</i>':'');
    e.onclick=function(){ED.b[s]=ED.b[s]===ED.pick?0:ED.pick;$('emsg').textContent='';try{localStorage.setItem('chessEdit',toFEN(epos()));}catch(x){}edraw();};B.appendChild(e);})(n);}
  [].forEach.call($('pal').children,function(b){b.className=+b.getAttribute('data-v')===ED.pick?'on':'';});}
@@ -788,7 +788,7 @@ function startFrom(fen,h){stop();if(!over&&hist.length>=(human>0?1:2))record('�
 function eready(){var q=epos(),err=eerror(q);$('emsg').textContent=err;return err?'':toFEN(q);}
 $('ebtn').onclick=function(){tick();stop();cancel();$('emsg').textContent='';showEditor();};
 $('eback').onclick=function(){leaveEditor();draw();bot();};
-$('eflip').onclick=function(){ED.flip=!ED.flip;edraw();};
+$('eflip').onclick=function(){var q=epos(),b=q.b.slice();for(var i=0;i<120;i++)if(!(i&136))q.b[119-i]=b[i];eset(q);};
 $('einit').onclick=function(){eset(newPos());};
 $('eclear').onclick=function(){var q=newPos();q.b.fill(0);eset(q);};
 $('ecopy').onclick=function(){eset(p);};
