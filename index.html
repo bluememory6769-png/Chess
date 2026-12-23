@@ -75,6 +75,7 @@ button.btn.demo{flex:none;background:var(--line)}#lines button{display:block;wid
 .sq svg{filter:drop-shadow(0 2px 1.5px rgba(0,0,0,.35))}
 .sq i{font-weight:700;opacity:.9}
 #watch{display:flex;flex-direction:column;gap:8px}#watch[hidden]{display:none}#wstatus{font-weight:600;text-align:center}
+#wst{width:22px;height:22px;accent-color:var(--accent);flex:none}
 .sq.hint{box-shadow:inset 0 0 0 4px #29b6f6,inset 0 0 14px 4px rgba(41,182,246,.8)}
 </style>
 </head>
@@ -112,9 +113,11 @@ button.btn.demo{flex:none;background:var(--line)}#lines button{display:block;wid
 <label for="wb"><span>黑方分数</span><select id="wb"></select></label>
 <label for="ww"><span>白方分数</span><select id="ww"></select></label>
 <label for="wsp"><span>播放速度</span><select id="wsp"><option value="2000">慢</option><option value="900" selected>正常</option><option value="200">快</option></select></label>
+<label for="wst"><span>妙棋模式（爱弃子，分数不生效）</span><input type="checkbox" id="wst"></label>
 </section>
 <div id="wboard" class="grid"></div>
 <div id="wstatus" aria-live="polite"></div>
+<div id="wcount" class="dim"></div>
 <div class="bar"><button class="btn main" id="wgo"></button><button class="btn" id="wnew">重新开局</button><button class="btn" id="wrev">回顾</button></div>
 <div id="wmoves" class="dim"></div>
 </main>
@@ -690,7 +693,18 @@ $('lv').value=rating;$('tc').value=tc;level();status();if(over)record();draw();b
 $('hint').onclick=function(){if(over||thinking||p.side!==human||!hints)return;var at=hist.length,q=clone(p);hint=null;hintAt=at;draw();
  ask(q,20,800,function(r){if(hintAt!==at||hist.length!==at||!r.list.length)return;hint=full(clone(p),r.list[0]);hints--;sel=-1;save();draw();},hist.map(function(h){return h.m;}),null,false);};
 // ---- bot against bot ----
-var W={q:newPos(),moves:[],keys:[],over:'',on:false,id:0,timer:0};
+// showy play: take the best sacrifice as long as it does not give away too much
+var GAMBITS=['e2e4 e7e5 f2f4','e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 b2b4','e2e4 c7c5 d2d4 c5d4 c2c3','e2e4 e7e5 d2d4 e5d4 c2c3','d2d4 d7d5 c2c4 e7e5','e2e4 e7e5 g1f3 g8f6 f3e5 b8c6','e2e4 d7d5 e4d5 g8f6','d2d4 g8f6 c2c4 c7c5 d4d5 b7b5'];
+function styleMove(q,moves,ms,cb){var strong=[['UCI_LimitStrength',false],['MultiPV',1]];
+ sfJob('bot',function(live){return sfSearch(strong,moves,'go movetime '+ms).then(function(o){if(!live())return;
+  var best=sfList(q,o.pv)[0],bm=best&&full(clone(q),best);if(!bm){cb(fromUci(clone(q),o.best),'');return;}
+  function finish(m,v){var sac=sacrifice(q,m),top=winp(best.v)-winp(v);cb(m,sac?(top<3&&winp(v)>=40&&winp(best.v)<97?'brilliant':'sac'):'');}
+  var sacs=legal(clone(q)).filter(function(m){return sacrifice(q,m);});
+  if(best.v>90000||!sacs.length){finish(bm,best.v);return;}
+  return sfSearch([['MultiPV',1]],moves,'go movetime '+ms+' searchmoves '+sacs.map(uciMove).join(' ')).then(function(o2){if(!live())return;
+   var x=sfList(q,o2.pv)[0],m=x&&full(clone(q),x);
+   if(m&&winp(best.v)-winp(x.v)<=15&&winp(x.v)>=35)finish(m,x.v);else finish(bm,best.v);});});});}
+var W={q:newPos(),moves:[],keys:[],tags:[],over:'',on:false,id:0,timer:0};
 function wresult(){var q=W.q,L=legal(q),k=key(q);
  if(!L.length)return inCheck(q,q.side)?(q.side>0?'将死，黑方赢了':'将死，白方赢了'):'逼和，平局';
  if(q.half>=100)return'50回合规则，平局';
@@ -701,24 +715,32 @@ function wresult(){var q=W.q,L=legal(q),k=key(q);
 function wdraw(){var B=$('wboard'),q=W.q,last=W.moves[W.moves.length-1];B.innerHTML='';
  for(var n=0;n<64;n++){var s=(n>>3)*16+(n&7),v=q.b[s],e=document.createElement('div'),c='sq'+(((n>>3)+(n&7))%2?' d':'');
   if(last&&(last.f===s||last.t===s))c+=' last';if(Math.abs(v)===6&&v*q.side>0&&inCheck(q,q.side))c+=' chk';
-  e.className=c;e.innerHTML=(v?svg(v):'')+((n&7)===0?'<i class="r">'+sqn(s)[1]+'</i>':'')+(n>=56?'<i class="f">'+sqn(s)[0]+'</i>':'');B.appendChild(e);}
+  e.className=c;e.innerHTML=(v?svg(v):'')+((n&7)===0?'<i class="r">'+sqn(s)[1]+'</i>':'')+(n>=56?'<i class="f">'+sqn(s)[0]+'</i>':'');var tag=W.tags[W.moves.length-1];if(tag&&last.t===s)e.innerHTML+='<em style="background:#26c2a3">'+(tag==='brilliant'?'‼':'!')+'</em>';B.appendChild(e);}
  $('wstatus').textContent=W.over||(W.on?(q.side>0?'白方':'黑方')+'思考中…':(W.moves.length?'已暂停':'选好分数后按开始'));
  $('wgo').textContent=W.on?'暂停':(W.moves.length?'继续':'开始');$('wgo').disabled=!!W.over;$('wrev').disabled=!W.moves.length;
- var t='';W.moves.forEach(function(m,i){t+=(i%2?' ':(i?'　':'')+(i/2+1)+'. ')+name(0,m);});$('wmoves').textContent=t;}
+ var t='',nb=0,ns=0;W.tags.forEach(function(x){if(x){ns++;if(x==='brilliant')nb++;}});
+ $('wcount').textContent=ns?'弃子 '+ns+' 次，其中妙手 '+nb+' 次':'';
+ W.moves.forEach(function(m,i){t+=(i%2?' ':(i?'　':'')+(i/2+1)+'. ')+name(0,m)+(W.tags[i]?(W.tags[i]==='brilliant'?'‼':'!'):'');});$('wmoves').textContent=t;}
+function wplay(m){W.keys.push(key(W.q));make(W.q,m);W.moves.push(m);}
 function wpause(){W.on=false;W.id++;clearTimeout(W.timer);sfCancel('bot');}
 function wnext(){if(!W.on)return;var id=++W.id,q=clone(W.q),r=+$(q.side>0?'ww':'wb').value,t0=Date.now(),wait=+$('wsp').value;
- function done(m){if(id!==W.id||!W.on)return;W.timer=setTimeout(function(){if(id!==W.id||!W.on)return;var x=m&&full(clone(W.q),m);if(!x){wpause();wdraw();return;}
-   W.keys.push(key(W.q));make(W.q,x);W.moves.push(x);tone(x.c?150:260,x.c?.14:.07,.5);W.over=wresult();if(W.over){W.on=false;ending();}wdraw();wnext();},Math.max(30,wait-(Date.now()-t0)));}
+ function done(m,tag){if(id!==W.id||!W.on)return;W.timer=setTimeout(function(){if(id!==W.id||!W.on)return;var x=m&&full(clone(W.q),m);if(!x){wpause();wdraw();return;}
+   wplay(x);W.tags[W.moves.length-1]=tag||'';tone(x.c?150:260,x.c?.14:.07,.5);W.over=wresult();if(W.over){W.on=false;ending();}wdraw();wnext();},Math.max(30,wait-(Date.now()-t0)));}
  function own(){setTimeout(function(){if(id===W.id)done(think(clone(q),Math.min(r,1600),W.keys));},40);}
- if(r<1400){own();return;}
- sfReady.then(function(ok){if(id!==W.id)return;if(!ok){own();return;}t0=Date.now();sfBot(W.moves,r,Math.max(150,wait),function(s){done(fromUci(clone(W.q),s));});});}
-function wreset(){wpause();W.q=newPos();W.moves=[];W.keys=[];W.over='';wdraw();}
+ var style=$('wst').checked;
+ if(r<1400&&!style){own();return;}
+ sfReady.then(function(ok){if(id!==W.id)return;if(!ok){own();return;}t0=Date.now();if(style){styleMove(clone(q),W.moves.slice(),Math.max(300,Math.min(wait,1200)),function(m,tag){done(m,tag);});return;}sfBot(W.moves,r,Math.max(150,wait),function(s){done(fromUci(clone(W.q),s));});});}
+function wreset(){wpause();W.q=newPos();W.moves=[];W.keys=[];W.tags=[];W.over='';
+ if($('wst').checked)GAMBITS[Math.floor(Math.random()*GAMBITS.length)].split(' ').forEach(function(u){wplay(fromUci(clone(W.q),u));});wdraw();}
 function showWatch(){reviewing=true;$('game').hidden=true;$('watch').hidden=false;wdraw();}
 ['ww','wb'].forEach(function(id){var S=$(id);Object.keys(NAMES).forEach(function(r){var o=document.createElement('option');o.value=r;o.textContent=r+' '+NAMES[r];S.appendChild(o);});S.value=id==='ww'?2000:1600;});
 $('wbtn').onclick=function(){tick();stop();cancel();unlock();showWatch();};
 $('wback').onclick=function(){wpause();reviewing=false;$('watch').hidden=true;$('game').hidden=false;last=Date.now();draw();bot();};
 $('wgo').onclick=function(){if(W.on){wpause();wdraw();return;}W.on=true;wdraw();wnext();};
 $('wnew').onclick=wreset;
+try{$('wst').checked=localStorage.getItem('chessStyle')==='1';}catch(e){}
+$('wst').onchange=function(){try{localStorage.setItem('chessStyle',this.checked?'1':'0');}catch(e){}wreset();};
+if($('wst').checked)setTimeout(wreset,0);
 $('wrev').onclick=function(){wpause();$('watch').hidden=true;openReview(false,{h:1,bots:true,res:W.over,m:W.moves.map(function(m){return[m.f,m.t,m.pr];}),back:showWatch});};
 </script>
 </body>
