@@ -491,23 +491,25 @@ function show(){if(!RV)return;stopDemo();var F=RV.free;
    if(/inaccuracy|mistake|blunder|miss/.test(c)){var rep=RV.res[i].list[0];if(rep){var x=full(clone(RV.pos[i]),rep);if(rep.v>90000)msg+=' 对方现在有将杀。';else if(x&&x.c)msg+=' 对方可以走 '+name(0,x)+' 吃子。';}}}}
  var next=RV.res[i]&&RV.res[i].list[0]&&!RV.need?full(clone(RV.pos[i]),RV.res[i].list[0]):null;
   var cx=null;
- if(i&&!RV.need&&c){var k2=i-1,sd=RV.pos[k2].side;cx=explain(RV.pos[k2],m,c,RV.res[k2],RV.res[i],who(sd),who(-sd),'r'+uciLine(RV.moves,i));
+ if(i&&!RV.need&&c){var k2=i-1,sd=RV.pos[k2].side;var R=RV;cx=function(){return explain(R.pos[k2],m,c,R.res[k2],R.res[i],who(sd),who(-sd),'r'+uciLine(R.moves,i));};
   msg='<span class="ic" style="background:'+CLS[c][2]+'">'+CLS[c][1]+'</span><b>'+who(sd)+'走 '+name(0,m)+'：'+CLS[c][0]+'</b>';}
- setCoach(cx);moveList();
+ laterCoach(cx);moveList();
  $('msg').innerHTML=msg;rboard(RV.pos[i],m,RV.need?[]:arrows(RV.pos[i],arrow||next),c);bar(RV.res[i]?scoreOf(i):0);
  if(!RV.need){$('graph').innerHTML=graph();$('summary').innerHTML=sum();}}
 function nav(to){if(!RV||RV.need)return;if(RV.free){var F=RV.free;F.i=Math.max(0,Math.min(F.pos.length-1,to(F.i,F.pos.length-1)));RV.sel=-1;$('promo2').hidden=true;drawFree();think2();return;}
  var old=RV.i;RV.i=Math.max(0,Math.min(RV.moves.length,to(RV.i,RV.moves.length)));show();
  if(RV.i===old+1){var m=RV.moves[RV.i-1];tone(m.c?150:260,m.c?.14:.07,.5);}}
 function startFree(){var i=RV.i;RV.need=false;RV.free={pos:RV.pos.slice(0,i+1).map(clone),moves:RV.moves.slice(0,i),i:i,cache:{}};RV.res.slice(0,i+1).forEach(function(r,k){if(r)RV.free.cache[k]=r;});RV.sel=-1;show();think2();}
+function drawSel(){var F=RV.free,q=F.pos[F.i],r=F.cache[F.i],best=r&&r.list[0]?full(clone(q),r.list[0]):null,f=OPT.fb?feedback(F):null;
+ rboard(q,F.i?F.moves[F.i-1]:null,arrows(q,best),f&&f.c);}
 function drawFree(){var F=RV.free,q=F.pos[F.i],r=F.cache[F.i],last=F.i?F.moves[F.i-1]:null;
  stopDemo();var best=r&&r.list[0]?full(clone(q),r.list[0]):null,f=OPT.fb?feedback(F):null;rboard(q,last,arrows(q,best),f&&f.c);
  $('msg').innerHTML=(f?'<span class="ic" style="background:'+CLS[f.c][2]+'">'+CLS[f.c][1]+'</span><b>'+name(0,f.m)+'：'+CLS[f.c][0]+'</b>'+'<br>':'')+'<b>'+(q.side>0?'白':'黑')+'方走棋</b>'+(f?'':'：双方棋子都可以走，试试不同走法。');
- var cx=null;if(f){var j=F.i,sd=F.pos[j-1].side,nm=['黑方','','白方'];cx=explain(F.pos[j-1],f.m,f.c,F.cache[j-1],F.cache[j],nm[sd+1],nm[-sd+1],'a'+uciLine(F.moves,j));}
- setCoach(cx);moveList();
+ var cx=null;if(f){var j=F.i,sd=F.pos[j-1].side,nm=['黑方','','白方'];cx=function(){return explain(F.pos[j-1],f.m,f.c,F.cache[j-1],F.cache[j],nm[sd+1],nm[-sd+1],'a'+uciLine(F.moves,j));};}
+ laterCoach(cx);moveList();
  if(!r){$('lines').innerHTML='<div>电脑计算中…</div>';return;}
  bar(q.side*(r.list.length?r.list[0].v:r.end));
- $('lines').innerHTML=r.list.length?r.list.slice(0,3).map(function(x){return'<button><b>'+evtext(q.side*x.v)+'</b> '+moves2text(lineFrom(q,x.line&&x.line.length>1?x.line:null,x.line&&x.line.length>1?[]:[uciMove(full(clone(q),x))]).slice(0,x.line&&x.line.length>1?4:1))+' ▶︎</button>';}).join('')+'<div class="dim">计算深度 '+r.d+'（点一行可在棋盘上演示）</div>':'<div>'+(r.end?'将死':'逼和')+'</div>';
+ $('lines').innerHTML=r.list.length?r.list.slice(0,3).map(function(x){return'<button><b>'+evtext(q.side*x.v)+'</b> '+moves2text(x.line&&x.line.length>1?lineFrom(q,x.line,[]).slice(0,4):[full(clone(q),x)])+' ▶︎</button>';}).join('')+'<div class="dim">计算深度 '+r.d+'（点一行可在棋盘上演示）</div>':'<div>'+(r.end?'将死':'逼和')+'</div>';
  [].forEach.call($('lines').querySelectorAll('button'),function(b,n){b.onclick=function(){var x=r.list[n],long=x.line&&x.line.length>1;playLine(q,lineFrom(q,long?x.line:null,long?[]:[uciMove(full(clone(q),x))]));};});}
 function think2(){var F=RV.free,i=F.i;cancel();
  function ok(){return RV&&RV.free===F&&F.i===i;}
@@ -518,7 +520,7 @@ function rtap(s){if(demo)return;var F=RV&&RV.free;if(!F||!$('promo2').hidden)ret
  if(RV.sel>=0){var ms=legal(q).filter(function(m){return m.f===RV.sel&&m.t===s;});
   if(ms.length>1){var P=$('promo2');P.innerHTML='<span>升变为</span>';P.hidden=false;ms.forEach(function(m){var b=document.createElement('button');b.className='sq';b.innerHTML=svg(m.pr*q.side);b.setAttribute('aria-label',['','','马','象','车','后'][m.pr]);b.onclick=function(){P.hidden=true;fmove(m);};P.appendChild(b);});return;}
   if(ms.length){fmove(ms[0]);return;}}
- RV.sel=(q.b[s]*q.side>0&&s!==RV.sel)?s:-1;drawFree();}
+ RV.sel=(q.b[s]*q.side>0&&s!==RV.sel)?s:-1;drawSel();}
 function fmove(m){var F=RV.free,q=clone(F.pos[F.i]);make(q,m);F.pos=F.pos.slice(0,F.i+1);F.pos.push(q);F.moves=F.moves.slice(0,F.i);F.moves.push(m);F.i++;Object.keys(F.cache).forEach(function(k){if(+k>=F.i)delete F.cache[k];});RV.sel=-1;tone(m.c?150:260,m.c?.14:.07,.5);drawFree();think2();}
 function closeReview(){stopDemo();cancel();reviewing=false;RV=null;$('review').hidden=true;$('game').hidden=false;last=Date.now();draw();}
 $('rv').onclick=function(){openReview(false);};$('an').onclick=function(){openReview(true);};$('back').onclick=closeReview;
@@ -534,10 +536,11 @@ $('cfg').onclick=function(){var P=$('cfgp');P.hidden=!P.hidden;this.setAttribute
 var PN=['','兵','马','象','车','后','王'],demo=null,XP={};
 function mat(q,side){var s=0;q.b.forEach(function(v,i){if(!(i&136))s+=(v*side>0?1:-1)*(v?VAL[Math.abs(v)]:0);});return s;}
 // a line of play from a position: the engine's if it gave one, else built with the built-in engine
-function lineFrom(start,given,first){var q=clone(start),out=[],list=(first||[]).concat(given||[]);
+var LINES={};
+function lineFrom(start,given,first){var id=key(clone(start))+'|'+(given||[]).join()+'|'+(first||[]).join();if(LINES[id])return LINES[id];var q=clone(start),out=[],list=(first||[]).concat(given||[]);
  for(var i=0;i<list.length&&out.length<8;i++){var m=fromUci(q,list[i]);if(!m)break;out.push(m);make(q,m);}
- if(!given||given.length<2){while(out.length<6){var r=analyze(clone(q),5,200);if(!r.list.length)break;var x=full(q,r.list[0]);out.push(x);make(q,x);}}
- return out;}
+ if(!given||given.length<2){while(out.length<5){var r=analyze(clone(q),3,60);if(!r.list.length)break;var x=full(q,r.list[0]);out.push(x);make(q,x);}}
+ return LINES[id]=out;}
 function outcome(start,line){var q=clone(start),side=q.side,before=mat(q,side),taken=[],n=0;
  for(var i=0;i<line.length;i++){var m=line[i];if(i>=6&&!m.c)break;if(m.c)taken.push(m);make(q,m);n++;}
  var mate=!legal(clone(q)).length&&inCheck(q,q.side);return{gain:mat(q,side)-before,mate:mate,winner:mate?-q.side:0,plies:n,taken:taken};}
@@ -560,7 +563,7 @@ function explain(pos,m,c,A,B,actor,other,key){var demos=[],t='',side=pos.side,af
  var reply=B&&B.list[0],best=A&&A.list[0],bm=best?full(clone(pos),best):null;
  function add(label,start,line){if(line.length)demos.push({label:label,start:start,line:line});}
  if(c==='brilliant'){if(!(key in XP)){var caps=legal(clone(after)).filter(function(x){return x.c&&Math.abs(x.c)>1;}).sort(function(a,b){return(VAL[Math.abs(b.c)]-VAL[Math.abs(b.p)]*.1)-(VAL[Math.abs(a.c)]-VAL[Math.abs(a.p)]*.1);}),take=caps[0];XP[key]=null;
-    if(take){var q=clone(after);make(q,take);var r=analyze(clone(q),8,1200),line=lineFrom(q,null,[]);XP[key]={take:take,v:r.list.length?r.list[0].v:0,line:line};}}
+    if(take){var q=clone(after);make(q,take);var r=analyze(clone(q),5,250),line=lineFrom(q,null,[]);XP[key]={take:take,v:r.list.length?r.list[0].v:0,line:line};}}
   var x=XP[key];
   if(x){t='这是弃子妙手。'+other+'如果走 '+name(0,x.take)+' 吃掉'+PN[Math.abs(x.take.c)]+'，';
    var q2=clone(after);make(q2,x.take);var o=outcome(q2,x.line);
@@ -582,6 +585,8 @@ function explain(pos,m,c,A,B,actor,other,key){var demos=[],t='',side=pos.side,af
    add('演示：正确走法',pos,bl);}}
  if(!demos.length&&reply){add('演示：后续走法',pos,[m].concat(lineFrom(after,reply.line,[])));}
  return{html:t,demos:demos};}
+var coachId=0;
+function laterCoach(make){var id=++coachId,C=$('coach');C.innerHTML='';C.hidden=true;if(make)setTimeout(function(){if(id===coachId&&RV&&!demo)setCoach(make());},60);}
 function setCoach(x){var C=$('coach');C.innerHTML='';C.hidden=!x;if(!x)return;var d=document.createElement('div');d.innerHTML=x.html;C.appendChild(d);
  x.demos.forEach(function(k){var b=document.createElement('button');b.className='btn demo';b.textContent='▶︎ '+k.label;b.onclick=function(){playLine(k.start,k.line);};C.appendChild(b);});}
 function stopDemo(){if(demo){clearInterval(demo.timer);demo=null;}}
