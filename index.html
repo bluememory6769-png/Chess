@@ -32,9 +32,17 @@
 .sq img.fall{transform-origin:50% 92%;transform:rotate(86deg);animation:fall .8s ease-in both;z-index:4}
 @keyframes fall{0%{transform:none}20%{transform:rotate(-7deg)}75%{transform:rotate(92deg)}88%{transform:rotate(80deg)}100%{transform:rotate(86deg)}}
 @media (prefers-reduced-motion:reduce){.sq img.fall{animation:none}}
-#endbox{position:fixed;inset:0;z-index:25;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:24px}
-#endbox>div{width:100%;max-width:340px;background:var(--bg);border-radius:16px;padding:22px 18px 18px;display:flex;flex-direction:column;gap:12px;text-align:center}
-#endbox h2{margin:0;font-size:30px;color:var(--fg)}#endbox p{margin:0;color:var(--mute)}#endbox .btn{flex:none;padding:13px}
+.endbox{position:fixed;inset:0;z-index:25;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:24px}
+.endbox>div{width:100%;max-width:340px;background:var(--bg);border-radius:16px;padding:22px 18px 18px;display:flex;flex-direction:column;gap:12px;text-align:center}
+.endbox h2{margin:0;font-size:30px;color:var(--fg)}.endbox p{margin:0;color:var(--mute)}.endbox .btn{flex:none;padding:13px}
+#duel{display:flex;flex-direction:column;gap:8px;min-height:100vh;min-height:100dvh;justify-content:center}#duel .top{margin-bottom:auto}#duel .dfoot{margin-top:auto}
+.dside{display:flex;flex-direction:column;gap:6px}#dside1{transform:rotate(180deg)}#dside1 .player,#dside0 .player{min-height:40px}
+#duel .wrap{margin-left:calc(-1*max(16px,env(safe-area-inset-left,0px)));margin-right:calc(-1*max(16px,env(safe-area-inset-right,0px)))}
+#dboard{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#dboard .sq img.bk{transform:rotate(180deg)}#dboard .sq img.bk.fall{transform:rotate(266deg);animation-name:fallb}
+@keyframes fallb{0%{transform:rotate(180deg)}20%{transform:rotate(173deg)}75%{transform:rotate(272deg)}88%{transform:rotate(260deg)}100%{transform:rotate(266deg)}}
+#dstatus{font-weight:600;text-align:center;min-height:1.4em}
+#dpromo{display:flex;gap:8px;justify-content:center}#dpromo[hidden]{display:none}#dpromo.flip,.flip{transform:rotate(180deg)}#dpromo .sq{width:56px;height:56px;border-radius:8px;background:var(--sd)}
 </style>
 <title>国际象棋对战机器人</title>
 <meta name="claude:search" content="国际象棋网页游戏，可以跟机器人下棋。机器人分数从200到1800可调，分数越高越难。支持执白或执黑、悔棋、走法提示点。Chess vs computer bot.">
@@ -143,6 +151,7 @@ h2{font-size:16px;margin:8px 0 0;color:var(--mute)}
 <div class="logo"><svg viewBox="0 0 45 45" id="logo" aria-hidden="true"></svg><h1>国际象棋</h1></div>
 <button class="big" id="mcont" hidden>继续对局</button>
 <button class="big" id="mstart">开始游戏</button>
+<button class="big" id="mduel">双人对战</button>
 <button class="btn" id="mset">⚙︎ 设置</button>
 <div class="bar"><button class="btn" id="hbtn">对局历史</button><button class="btn" id="wbtn">观战</button></div>
 </main>
@@ -169,6 +178,22 @@ h2{font-size:16px;margin:8px 0 0;color:var(--mute)}
 <button class="big" id="play">下棋</button>
 </div>
 </main>
+<main id="duel" hidden>
+<div class="top"><button class="btn" id="dback" aria-label="回主菜单">←</button><strong>双人对战</strong><span class="sp"></span></div>
+<div class="dside" id="dside1">
+<div class="player"><div class="who"><strong>黑方</strong><div class="taken" id="dtk1"></div></div><div class="clock" id="dck1"></div></div>
+<div class="bar"><button class="btn" id="ddraw1">提和</button><button class="btn" id="dres1">认输</button></div>
+</div>
+<div id="dstatus" aria-live="polite"></div>
+<div class="wrap"><div id="dboard" class="grid"></div></div>
+<div id="dpromo" hidden></div>
+<div class="dside" id="dside0">
+<div class="player"><div class="who"><strong>白方</strong><div class="taken" id="dtk0"></div></div><div class="clock" id="dck0"></div></div>
+<div class="bar"><button class="btn" id="ddraw0">提和</button><button class="btn" id="dres0">认输</button></div>
+</div>
+<div class="bar dfoot"><button class="btn" id="dundo">悔棋</button><button class="btn" id="dnew">新对局</button><select id="dtc" aria-label="计时器（每方）"><option value="0">关闭</option><option value="1">1 分钟</option><option value="3">3 分钟</option><option value="5">5 分钟</option><option value="10">10 分钟</option><option value="30">30 分钟</option></select></div>
+<div class="endbox" id="dend" role="dialog" hidden><div><h2 class="flip" id="dt2"></h2><h2 id="dt1"></h2><p id="dwhy"></p><button class="big" id="drv">游戏回顾</button><button class="btn" id="dagain">再来一局</button><button class="btn" id="dclose">看棋盘</button></div></div>
+</main>
 <main id="settings" hidden>
 <div class="top"><button class="btn" id="sback" aria-label="返回">←</button><strong>设置</strong><span class="sp"></span></div>
 <section class="set">
@@ -194,7 +219,7 @@ h2{font-size:16px;margin:8px 0 0;color:var(--mute)}
 <div id="promo" hidden></div>
 <div class="bar"><button class="btn main" id="rv">游戏回顾</button></div>
 <nav class="tools"><button id="opt">选项</button><button id="rs">中止</button><button id="hint">提示</button><button id="undo">撤销</button></nav>
-<div id="endbox" role="dialog" aria-labelledby="endtitle" hidden><div><h2 id="endtitle"></h2><p id="endwhy"></p><button class="big" id="endrv">游戏回顾</button><button class="btn" id="endnew">新对局</button><button class="btn" id="endclose">看棋盘</button></div></div>
+<div class="endbox" id="endbox" role="dialog" aria-labelledby="endtitle" hidden><div><h2 id="endtitle"></h2><p id="endwhy"></p><button class="big" id="endrv">游戏回顾</button><button class="btn" id="endnew">新对局</button><button class="btn" id="endclose">看棋盘</button></div></div>
 <div id="sheet" hidden><div><button class="btn" id="nw">新对局</button><button class="btn" id="an">分析棋盘</button><button class="btn" id="sedit">摆棋</button><button class="btn" id="sopt">设置</button><button class="btn" id="smenu">回主菜单</button><button class="btn" id="sclose">取消</button></div></div>
 <button id="nb" hidden></button>
 </main>
@@ -598,7 +623,7 @@ function openReview(analysis,old){if(!old&&!hist.length&&!analysis)return;tick()
  var q=fromFEN(base),pos=[clone(q)],moves=[],line=[],opening='',book=0;
  list.forEach(function(h){var m=h.m;moves.push(m);make(q,m);pos.push(clone(q));line.push(base?'-':uci(m));var s=line.join(' ');
   var hit=OPEN.filter(function(o){return(o[1]+' ').indexOf(s+' ')===0;});if(hit.length&&book===line.length-1){book=line.length;var ex=OPEN.filter(function(o){return(s+' ').indexOf(o[1]+' ')===0;});ex.sort(function(a,b){return b[1].length-a[1].length;});if(ex[0])opening=ex[0][0];}});
- RV={pos:pos,moves:moves,res:[],cls:[],acc:[],i:0,book:book,opening:opening,human:H,bots:!!(old&&old.bots),back:old&&old.back,flip:H<0,free:null,sel:-1,draw:result.indexOf('平局')>=0,need:!analysis};
+ RV={pos:pos,moves:moves,res:[],cls:[],acc:[],i:0,book:book,opening:opening,human:H,bots:!!(old&&old.bots),two:!!(old&&old.two),back:old&&old.back,flip:H<0,free:null,sel:-1,draw:result.indexOf('平局')>=0,need:!analysis};
  $('game').hidden=true;$('history').hidden=true;$('review').hidden=false;$('promo2').hidden=true;
  if(analysis){RV.i=moves.length;startFree();return;}
  show();step(0);}
@@ -626,8 +651,8 @@ function judge(k){var r=RV.res[k],m=RV.moves[k],s=RV.pos[k].side,L=r.list;
  else if((c==='mistake'||c==='blunder'||c==='inaccuracy')&&loss>=10&&k>0&&(RV.cls[k-1]==='mistake'||RV.cls[k-1]==='blunder')&&after>=40)c='miss';
  RV.cls[k]=c;RV.acc[k]=Math.max(0,Math.min(100,103.1668*Math.exp(-.04354*loss)-3.1669));}
 function uciLine(list,n){return list.slice(0,n).map(uciMove).join('');}
-function who(side){if(RV&&RV.bots)return side>0?'白机器人':'黑机器人';return side===(RV?RV.human:human)?'你':'机器人';}
-function sum(){var out='<table><tr><th></th><th>'+(RV.bots?who(1):'白（'+who(1)+'）')+'</th><th>'+(RV.bots?who(-1):'黑（'+who(-1)+'）')+'</th></tr><tr class="acc"><td>准确率</td>';
+function who(side){if(RV&&RV.two)return side>0?'白方':'黑方';if(RV&&RV.bots)return side>0?'白机器人':'黑机器人';return side===(RV?RV.human:human)?'你':'机器人';}
+function sum(){var out='<table><tr><th></th><th>'+(RV.bots||RV.two?who(1):'白（'+who(1)+'）')+'</th><th>'+(RV.bots||RV.two?who(-1):'黑（'+who(-1)+'）')+'</th></tr><tr class="acc"><td>准确率</td>';
  [0,1].forEach(function(c){var a=RV.acc.filter(function(v,i){return (RV.pos[i].side>0?0:1)===c;});out+='<td>'+(a.length?(a.reduce(function(x,y){return x+y;},0)/a.length).toFixed(1):'–')+'</td>';});out+='</tr>';
  Object.keys(CLS).forEach(function(k){out+='<tr><td><span class="ic" style="background:'+CLS[k][2]+'">'+CLS[k][1]+'</span>'+CLS[k][0]+'</td>';[0,1].forEach(function(c){out+='<td>'+RV.cls.filter(function(v,i){return v===k&&(RV.pos[i].side>0?0:1)===c;}).length+'</td>';});out+='</tr>';});
  return out+'</table>';}
@@ -717,7 +742,7 @@ function showHistory(){tick();clearHint();reviewing=true;var a=games(),L=$('hlis
   var c=document.createElement('div'),head=document.createElement('div'),info=document.createElement('div'),bar=document.createElement('div'),when=new Date(g.t);
   c.className='game';bar.className='bar';info.className='dim';
   head.innerHTML='<strong></strong>';head.firstChild.textContent=g.res;
-  info.textContent=(when.getMonth()+1)+'月'+when.getDate()+'日 '+when.getHours()+':'+('0'+when.getMinutes()).slice(-2)+(g.f?' · 自定义局面':'')+' · 机器人 '+g.r+' · 你执'+(g.h>0?'白':'黑')+' · '+Math.ceil(g.m.length/2)+' 回合';
+  info.textContent=(when.getMonth()+1)+'月'+when.getDate()+'日 '+when.getHours()+':'+('0'+when.getMinutes()).slice(-2)+(g.f?' · 自定义局面':'')+(g.two?' · 双人对战':' · 机器人 '+g.r+' · 你执'+(g.h>0?'白':'黑'))+' · '+Math.ceil(g.m.length/2)+' 回合';
   [['回顾',function(){openReview(false,g);}],['分析',function(){openReview(true,g);}],['删除',function(){if(!this.dataset.c){this.dataset.c=1;this.textContent='确认删除';return;}keep(games().filter(function(x){return x.id!==g.id;}));showHistory();}]].forEach(function(k){var b=document.createElement('button');b.className='btn';b.textContent=k[0];b.onclick=k[1];bar.appendChild(b);});
   c.appendChild(head);c.appendChild(info);c.appendChild(bar);L.appendChild(c);});
  $('hsum').textContent=a.length?'共 '+a.length+' 局 · 胜 '+w+' · 负 '+l+' · 平 '+d:'还没有记录。下完一局后会自动保存到这里。';
@@ -900,7 +925,7 @@ eload();
 // ---- menu, robot setup, settings and in-game helpers ----
 var pre=[],from='menu',GO={pre:true,multi:true,hint:true,undo:true,bar:false,sug:false,thr:false,fb:false},color='w',LIVE={},liveAsk='';
 try{Object.assign(GO,JSON.parse(localStorage.getItem('chessOpt')||'{}'));color=localStorage.getItem('chessColor')||'w';}catch(e){}
-var SCREENS=['menu','setup','settings','game','history','watch','editor','review'];
+var SCREENS=['duel','menu','setup','settings','game','history','watch','editor','review'];
 function screen(id){SCREENS.forEach(function(n){$(n).hidden=n!==id;});window.scrollTo(0,0);}
 function showMenu(){stop();cancel();reviewing=true;screen('menu');$('mcont').hidden=!hist.length||!!over;}
 function showGame(){screen('game');reviewing=false;last=Date.now();draw();bot();}
@@ -1009,6 +1034,75 @@ $('endclose').onclick=endHide;
 $('endrv').onclick=function(){endHide();$('rv').click();};
 $('endnew').onclick=function(){endHide();$('nw').click();};
 var plainDraw=draw;draw=function(){plainDraw();livePaint();endPaint();};
+// ---- two players on one phone, facing each other ----
+var D=null,dsel=-1,dtimer=0,dlast=Date.now(),darm=null;
+function dfresh(min){D={id:Date.now(),tc:min,clk:[min*6e4,min*6e4],m:[],over:'',offer:0};dbuild();dsel=-1;clearTimeout(dtimer);$('dend').hidden=true;$('dpromo').hidden=true;dsave();ddraw();}
+// rebuild the position and the move records from the stored [from,to,promotion] list
+function dbuild(){D.p=newPos();D.h=[];var list=D.m;D.m=[];list.forEach(function(a){var m=legal(D.p).filter(function(x){return x.f===a[0]&&x.t===a[1]&&x.pr===a[2];})[0];if(m)dpush(m);});}
+function dpush(m){var k=key(D.p),u=make(D.p,m);D.h.push({m:m,u:u,k:k});D.m.push([m.f,m.t,m.pr]);}
+function dsave(){try{localStorage.setItem('chessDuel',JSON.stringify({id:D.id,tc:D.tc,clk:D.clk,m:D.m,over:D.over}));}catch(e){}}
+function dresult(){var q=D.p,k=key(q),winner=q.side>0?'黑方':'白方';
+ if(!legal(q).length)return inCheck(q,q.side)?'将死，'+winner+'赢了':'逼和（无子可动），平局';
+ if(q.half>=100)return'50回合规则，平局';
+ if(D.h.filter(function(h){return h.k===k;}).length>=2)return'同一局面出现三次，平局';
+ var rest=[],col=[];q.b.forEach(function(v,i){var a=Math.abs(v);if(a&&a!==6&&!(i&136)){rest.push(a);col.push(((i>>4)+(i&7))&1);}});
+ if(!rest.length||(rest.length===1&&(rest[0]===2||rest[0]===3))||(rest.every(function(a){return a===3;})&&col.every(function(c){return c===col[0];})))return'子力不足，平局';
+ return'';}
+// keep the finished game in the history, where it can be reviewed
+function drecord(){var a=games().filter(function(g){return g.id!==D.id;});if(D.over&&D.m.length)a.unshift({id:D.id,t:Date.now(),h:1,two:true,r:0,f:'',res:D.over,m:D.m});keep(a);}
+function dfinish(why){D.over=why;D.offer=0;dsel=-1;$('dpromo').hidden=true;drecord();dsave();ddraw();ending();}
+function dclocks(){[0,1].forEach(function(n){var side=n?-1:1,c=$('dck'+n),ms=D.clk[n],sec=Math.ceil(ms/1000);c.style.visibility=D.tc?'':'hidden';
+ c.textContent=Math.floor(sec/60)+':'+('0'+sec%60).slice(-2);c.className='clock'+(!D.over&&D.p.side===side?' on':'')+(D.tc&&ms<2e4?' low':'');});}
+setInterval(function(){var now=Date.now(),dt=now-dlast;dlast=now;if(!D||$('duel').hidden||D.over||!D.tc||!D.m.length||document.hidden)return;
+ var n=D.p.side>0?0:1;D.clk[n]-=dt;if(D.clk[n]<=0){D.clk[n]=0;
+  var winner=-D.p.side,mate=!D.p.b.some(function(v,i){return !(i&136)&&v*winner>0&&Math.abs(v)!==6;});
+  dfinish(mate?'超时，但对方子力不足，平局':(winner>0?'黑方超时，白方赢了':'白方超时，黑方赢了'));}else dclocks();},100);
+function ddraw(){var B=$('dboard'),q=D.p,lm=D.h.length?D.h[D.h.length-1].m:null;while(B.children.length<64)B.appendChild(document.createElement('button'));
+ var targets=dsel>=0?legal(q).filter(function(m){return m.f===dsel;}):[];
+ var loser=/白方赢了/.test(D.over)?-1:/黑方赢了/.test(D.over)?1:0;
+ for(var n=0;n<64;n++){var s=(n>>3)*16+(n&7),e=B.children[n],v=q.b[s],c='sq'+(((n>>3)+(n&7))%2?' d':'');
+  if(lm&&(lm.f===s||lm.t===s))c+=' last';if(dsel===s)c+=' sel';
+  if(Math.abs(v)===6&&v*q.side>0&&inCheck(q,q.side))c+=' chk';
+  if(targets.some(function(m){return m.t===s;}))c+=v?' cap':' dot';
+  e.className=c;e._s=s;e.setAttribute('aria-label',sqn(s));
+  var h=(v?svg(v):'')+((n&7)===0?'<i class="r">'+sqn(s)[1]+'</i>':'')+(n>=56?'<i class="f">'+sqn(s)[0]+'</i>':'');if(e._h!==h){e._h=h;e.innerHTML=h;}
+  var img=e.querySelector('img');if(img){img.classList.toggle('bk',v<0);img.classList.toggle('fall',v===6*loser);}}
+ var got={1:[],'-1':[]},diff=0;D.h.forEach(function(h){var m=h.m;if(m.c)got[m.c>0?-1:1].push(m.c);else if(m.fl===2)got[m.p>0?1:-1].push(-m.p);});
+ q.b.forEach(function(v,i){var a=Math.abs(v);if(!(i&136)&&a&&a<6)diff+=(v>0?1:-1)*[0,1,3,3,5,9][a];});
+ [1,-1].forEach(function(side,n){var d=diff*side;$('dtk'+n).innerHTML=got[side].sort(function(a,b){return Math.abs(a)-Math.abs(b);}).map(svg).join('')+(d>0?'<span>+'+d+'</span>':'');
+  $('ddraw'+n).textContent=D.offer===side?'已提和':D.offer===-side?'接受和棋':'提和';$('ddraw'+n).disabled=!!D.over||!D.m.length||D.offer===side;
+  $('dres'+n).textContent='认输';$('dres'+n).disabled=!!D.over||!D.m.length;});
+ darm=null;$('dundo').disabled=!D.m.length;$('dtc').value=D.tc;
+ $('dstatus').textContent=D.over||(inCheck(q,q.side)?'将军！':'')+(q.side>0?'白方走棋':'黑方走棋');dclocks();}
+function dmove(m){unlock();dpush(m);dsel=-1;D.offer=0;D.over=dresult();tone(m.c?190:260,m.c?.14:.07,.5);if(D.over){drecord();ending();}else if(inCheck(D.p,D.p.side))tone(880,.15,.25,.08,'sine');dsave();ddraw();if(D.over)dpop(2200);}
+function dpop(wait){clearTimeout(dtimer);var id=D.id,why=D.over;dtimer=setTimeout(function(){if(!D||D.id!==id||D.over!==why||$('duel').hidden)return;
+ var t=/白方赢了/.test(why)?'白方赢了':/黑方赢了/.test(why)?'黑方赢了':'平局';$('dt1').textContent=$('dt2').textContent=t;$('dwhy').textContent=why;$('dend').hidden=false;},wait);}
+function dtap(s){if(D.over||!$('dpromo').hidden)return;
+ if(dsel>=0){var ms=legal(D.p).filter(function(m){return m.f===dsel&&m.t===s;});
+  if(ms.length>1){var P=$('dpromo');P.innerHTML='';P.className=D.p.side<0?'flip':'';ms.forEach(function(m){var b=document.createElement('button');b.className='sq';b.innerHTML=svg(m.pr*D.p.side);b.setAttribute('aria-label',['','','马','象','车','后'][m.pr]);b.onclick=function(){P.hidden=true;dmove(m);};P.appendChild(b);});P.hidden=false;return;}
+  if(ms.length){dmove(ms[0]);return;}}
+ dsel=(D.p.b[s]*D.p.side>0&&s!==dsel)?s:-1;ddraw();}
+var dfrom=null;
+$('dboard').addEventListener('pointerdown',function(e){var b=e.target.closest('.sq');if(!b||e.button>0)return;e.preventDefault();dfrom=b._s;dtap(b._s);});
+window.addEventListener('pointerup',function(e){var f=dfrom;dfrom=null;if(f===null||$('duel').hidden||dsel!==f)return;
+ var x=document.elementFromPoint(e.clientX,e.clientY),b=x&&x.closest('#dboard .sq');if(b&&b._s!==f)dtap(b._s);});
+$('dboard').addEventListener('click',function(e){var b=e.target.closest('.sq');if(b&&e.detail===0)dtap(b._s);});
+[0,1].forEach(function(n){var side=n?-1:1;
+ $('ddraw'+n).onclick=function(){if(D.offer===-side){dfinish('双方同意和棋，平局');dpop(400);}else{D.offer=side;ddraw();}};
+ $('dres'+n).onclick=function(){if(darm!==n){ddraw();darm=n;this.textContent='再点一次确认';return;}dfinish(side>0?'白方认输，黑方赢了':'黑方认输，白方赢了');dpop(2200);};});
+$('dundo').onclick=function(){if(!D.m.length)return;if(D.over){D.over='';drecord();clearTimeout(dtimer);$('dend').hidden=true;}D.m.pop();D.offer=0;dsel=-1;$('dpromo').hidden=true;dbuild();dsave();ddraw();};
+function dminutes(){var v=10;try{var x=localStorage.getItem('chessDuelTc');if(x!==null)v=+x;}catch(e){}return v;}
+var newArm=false;
+$('dnew').onclick=function(){if(D.m.length&&!D.over&&!newArm){newArm=true;var b=this;b.textContent='再点一次确认';setTimeout(function(){newArm=false;b.textContent='新对局';},2500);return;}newArm=false;this.textContent='新对局';dfresh(dminutes());};
+$('dtc').onchange=function(){try{localStorage.setItem('chessDuelTc',this.value);}catch(e){}if(!D.m.length||D.over)dfresh(+this.value);else{this.value=D.tc;$('dstatus').textContent='新的时间下一局生效';}};
+function dshow(){stop();cancel();reviewing=true;screen('duel');dlast=Date.now();ddraw();}
+$('mduel').onclick=function(){unlock();if(!D){try{D=JSON.parse(localStorage.getItem('chessDuel'));}catch(e){D=null;}if(D&&D.m)dbuild();else D=null;}
+ if(!D||D.over)dfresh(dminutes());dshow();};
+$('dback').onclick=function(){dsave();clearTimeout(dtimer);showMenu();};
+document.addEventListener('visibilitychange',function(){if(document.hidden&&D)dsave();else dlast=Date.now();});
+window.addEventListener('pagehide',function(){if(D)dsave();});
+$('drv').onclick=function(){$('dend').hidden=true;$('duel').hidden=true;openReview(false,{two:true,h:1,f:'',res:D.over,m:D.m,back:function(){dshow();}});};
+$('dagain').onclick=function(){dfresh(dminutes());};$('dclose').onclick=function(){$('dend').hidden=true;};
 showMenu();
 </script>
 <script>
@@ -1021,7 +1115,7 @@ if(lang!=='en')return;
 document.documentElement.lang='en';
 var RULES=[[/(\d+)月(\d+)日/g,'$2/$1'],[/(\d+) 回合/g,'$1 moves'],[/共 (\d+) 局/g,'$1 games'],[/有 (\S+) 步将杀/g,' has mate in $1'],[/可以 (\S+) 步将杀/g,'mate in $1'],[/已经形成 (\S+) 步将杀/g,' has a forced mate in $1'],
  [/弃子 (\d+) 次，其中妙手 (\d+) 次/g,'Sacrifices: $1, brilliant: $2'],[/计算深度 (\d+)/g,'Depth $1 '],[/(\d+) 核同时计算/g,'$1 threads'],[/(\d+) 分钟/g,'$1 min'],[/问题在于(.+?)可以走 /g,'The problem: $1 can play '],[/，之后(.+?)会损失/g,', then $1 loses '],[/最好的回应是 /g,'the best reply is ']];
-var D=('国际象棋=Chess|继续对局=Resume game|开始游戏=Start game|设置=Settings|对局历史=Game history|摆棋=Set up board|观战=Watch bots|返回=Back|机器人对战=Bot vs bot|对战机器人=Play vs bot|机器人思考中…=Bot is thinking…|机器人赢了=the bot wins|机器人超时，你赢了！=Bot ran out of time, you win!|机器人=Bot|引擎=Engine|选项=Options|执棋颜色=Your colour|执白开下=Play as White|执黑开下=Play as Black|执白=Play White|执黑=Play Black|随机=Random|计时器（每方）=Timer (each side)|关闭=Off|允许提示（每局 3 次）=Allow hints (3 per game)|允许悔棋=Allow undo|局势条=Evaluation bar|建议箭头（最好的走法）=Suggestion arrow (best move)|威胁箭头（对方下一步想做什么）=Threat arrows (what the opponent wants)|走法反馈（每步的评价）=Move feedback (rates every move)|建议箭头=Suggestion arrow|威胁箭头=Threat arrows|走法反馈=Move feedback|下棋=Play|棋盘样式=Board style|简约灰=Grey|胡桃木=Walnut|经典绿=Green|海洋蓝=Blue|大理石=Marble|声音开=Sound on|声音关=Sound off|声音=Sound|棋子：=Pieces: |看棋盘=View board|你赢了！=You win!|你输了=You lose|多个预走=Multiple premoves|预走=Premove|'+
+var D=('国际象棋=Chess|继续对局=Resume game|开始游戏=Start game|设置=Settings|对局历史=Game history|摆棋=Set up board|观战=Watch bots|返回=Back|机器人对战=Bot vs bot|对战机器人=Play vs bot|机器人思考中…=Bot is thinking…|机器人赢了=the bot wins|机器人超时，你赢了！=Bot ran out of time, you win!|机器人=Bot|引擎=Engine|选项=Options|执棋颜色=Your colour|执白开下=Play as White|执黑开下=Play as Black|执白=Play White|执黑=Play Black|随机=Random|计时器（每方）=Timer (each side)|关闭=Off|允许提示（每局 3 次）=Allow hints (3 per game)|允许悔棋=Allow undo|局势条=Evaluation bar|建议箭头（最好的走法）=Suggestion arrow (best move)|威胁箭头（对方下一步想做什么）=Threat arrows (what the opponent wants)|走法反馈（每步的评价）=Move feedback (rates every move)|建议箭头=Suggestion arrow|威胁箭头=Threat arrows|走法反馈=Move feedback|下棋=Play|棋盘样式=Board style|简约灰=Grey|胡桃木=Walnut|经典绿=Green|海洋蓝=Blue|大理石=Marble|声音开=Sound on|声音关=Sound off|声音=Sound|棋子：=Pieces: |看棋盘=View board|你赢了！=You win!|你输了=You lose|双人对战=Two players|再来一局=Rematch|接受和棋=Accept draw|已提和=Draw offered|提和=Offer draw|白方认输，=White resigned, |黑方认输，=Black resigned, |白方超时，=White ran out of time, |黑方超时，=Black ran out of time, |双方同意和棋，平局=Draw agreed|白方赢了=White wins|黑方赢了=Black wins|新的时间下一局生效=The new time applies to the next game|多个预走=Multiple premoves|预走=Premove|'+
 '完整版引擎（超过 100MB，建议用 Wi-Fi）=Full engine (over 100MB, use Wi-Fi)|回主菜单=Main menu|走法记录=Moves|游戏回顾=Game Review|新对局=New game|分析棋盘=Analysis board|打开分析=Open analysis|分析=Analysis|认输=Resign|中止=Abort|悔棋=Undo|撤销=Undo|提示：=Hint: |提示=Hint|取消=Cancel|正在想提示…=Finding a hint…|走第一步开始对局=Make a move to start|再点一次确认=Tap again|你认输了，=You resigned, |超时，但对方子力不足，平局=Timeout, but insufficient material: draw|你超时了，=You ran out of time, |将死，你赢了！=Checkmate, you win!|将死，黑方赢了=Checkmate, Black wins|将死，白方赢了=Checkmate, White wins|将死，=Checkmate, |逼和（无子可动），平局=Stalemate: draw|逼和，平局=Stalemate: draw|50回合规则，平局=50-move rule: draw|同一局面出现三次，平局=Threefold repetition: draw|子力不足，平局=Insufficient material: draw|回合太多，判为平局=Too many moves: draw|将军！=Check! |轮到你走=Your move|'+
 '黑方分数=Black rating|白方分数=White rating|播放速度=Speed|正常=Normal|慢=Slow|快=Fast|妙棋模式（爱弃子，分数不生效）=Brilliant mode (loves sacrifices, ignores rating)|重新开局=Restart|回到回顾=Back to review|回顾=Review|先点上面的棋子，再点棋盘放下。同一个位置再点一次就拿走。=Tap a piece above, then tap the board. Tap again to remove it.|初始摆法=Start position|清空=Clear|复制当前对局=Copy current game|翻转棋盘=Flip board|谁先走=Side to move|白方走棋=White to move|黑方走棋=Black to move|开头=Start|上一步=Previous|下一步=Next|结尾=End|下一个关键步=Next key move|橡皮擦=Eraser|橡皮=Erase|'+
 '刚学会=Beginner|新手=Novice|初级=Elementary|入门=Casual|进阶=Improving|中级=Intermediate|熟练=Skilled|高手+=Strong+|高手=Strong|专家=Expert|特级大师=Grandmaster|大师+=Master+|大师=Master|世界冠军=World champion|超人=Superhuman|满力= full strength|'+
