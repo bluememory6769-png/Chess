@@ -3,7 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<style>body{margin:0}[hidden]{display:none!important}</style>
+<style>body{margin:0}[hidden]{display:none!important}#mset{flex:none}
+#rs::before,#hint::before{font-size:22px;line-height:1.1;content:"⚑"}#hint::before{content:"✦"}
+</style>
 <title>国际象棋对战机器人</title>
 <meta name="claude:search" content="国际象棋网页游戏，可以跟机器人下棋。机器人分数从200到1800可调，分数越高越难。支持执白或执黑、悔棋、走法提示点。Chess vs computer bot.">
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -79,30 +81,85 @@ button.btn.demo{flex:none;background:var(--line)}#lines button{display:block;wid
 .sq.hint{box-shadow:inset 0 0 0 4px #29b6f6,inset 0 0 14px 4px rgba(41,182,246,.8)}
 #editor{display:flex;flex-direction:column;gap:8px}#editor[hidden]{display:none}#emsg{color:#ff8a7a;font-weight:600;text-align:center}#emsg:empty{display:none}
 #pal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}#pal button{aspect-ratio:1;min-width:0;padding:2px;border:2px solid transparent;border-radius:8px;background:#8a8580;color:#fff;font:600 12px system-ui;cursor:pointer}#pal button.on{border-color:var(--accent);background:#c8d9ac;color:#222}#pal svg{width:100%;height:100%}
+main[hidden]{display:none!important}
+#menu,#setup,#settings{display:flex;flex-direction:column;gap:12px;min-height:100vh;min-height:100dvh}
+#menu{justify-content:center}.logo{text-align:center}.logo svg{width:120px;height:120px}.logo h1{margin:0 0 12px;font-size:32px}
+.big{width:100%;border:0;border-radius:12px;padding:16px;background:linear-gradient(#8cbb55,#6b9a3d);box-shadow:0 4px 0 #4c7329;color:#fff;font:800 22px system-ui;cursor:pointer}
+#mcont{background:var(--card);box-shadow:none}
+.top .sp{width:44px}.top #pback,.top #sback,.top #gback{min-width:44px}
+.lvhead{font-size:26px;font-weight:700}.lvhead b{font-size:18px;color:var(--mute);font-weight:500}
+h2{font-size:16px;margin:8px 0 0;color:var(--mute)}
+.engine{width:88px;height:88px;padding:6px;border:3px solid var(--accent);border-radius:12px;background:var(--card)}.engine svg{width:100%;height:100%}
+.bottom{margin-top:auto;display:flex;flex-direction:column;gap:12px;padding-bottom:8px}
+.pick{display:flex;gap:10px;align-items:stretch}.colors{display:flex;gap:6px}
+.colors button{width:54px;height:54px;padding:4px;border-radius:8px;border:3px solid transparent;background:#e8e6e0;color:#222;font:800 28px system-ui;cursor:pointer}
+#cr{background:linear-gradient(90deg,#e8e6e0 50%,#3d3b38 50%);color:#999}#cb{background:#3d3b38}.colors svg{width:100%;height:100%}.colors button.on{border-color:var(--accent)}
+.set input[type=checkbox]{width:22px;height:22px;accent-color:var(--accent);flex:none}.set label{min-height:36px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+#settings .btn{flex:none;background:var(--line)}
+#game .top strong{font-size:16px}
+#gfill{height:100%;width:50%;background:#f1efe9;transition:width .2s}#gnum{font:700 13px ui-monospace,monospace;min-width:48px;text-align:right}
+#garrow{position:absolute;left:6px;top:6px;width:calc(100% - 12px);height:calc(100% - 12px);pointer-events:none;z-index:2}
+#gfb{text-align:center;min-height:1.4em}#gfb:empty{display:none}
+.tools{display:flex;gap:4px;position:sticky;bottom:env(safe-area-inset-bottom,0px);background:var(--bg);padding:6px 0}
+.tools button{flex:1;min-width:0;border:0;background:none;color:var(--fg);font:12px system-ui;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;padding:6px 0;cursor:pointer}
+.tools b{font-size:22px;line-height:1.1}.tools button:disabled{opacity:.35}.tools button[hidden]{display:none}
 </style>
 </head>
 <body>
 <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
 <linearGradient id="pw" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#f6efe0"/><stop offset="1" stop-color="#cfc0a3"/></linearGradient>
 <linearGradient id="pb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6e655d"/><stop offset=".45" stop-color="#35302c"/><stop offset="1" stop-color="#141110"/></linearGradient></defs></svg>
-<main id="game">
-<div id="moves" aria-label="走法记录"></div>
-<div class="player"><div class="avatar" id="av0"></div><div class="who"><strong id="nm0"></strong><div class="taken" id="tk0"></div></div><div class="clock" id="ck0"></div></div>
-<div id="board"></div>
-<div class="player"><div class="avatar" id="av1"></div><div class="who"><strong id="nm1"></strong><div class="taken" id="tk1"></div></div><div class="clock" id="ck1"></div></div>
-<div id="status" aria-live="polite"></div>
-<div id="promo" hidden></div>
-<div class="bar"><button class="btn main" id="nw">执白新局</button><button class="btn" id="nb">执黑新局</button><button class="btn" id="undo">悔棋</button><button class="btn" id="snd"></button></div>
-<div class="bar"><button class="btn main" id="rv">游戏回顾</button><button class="btn" id="an">分析</button><button class="btn" id="hint">提示</button><button class="btn" id="rs">认输</button></div>
-<div class="bar"><button class="btn" id="hbtn">对局历史</button><button class="btn" id="wbtn">机器人对战</button><button class="btn" id="ebtn">摆棋</button></div>
-<section class="set">
-<label for="lv"><span id="lvname"></span><b id="lvnum"></b></label>
-<input type="range" id="lv" min="200" max="3200" step="200">
-<label for="board-style"><span>棋盘样式</span><select id="board-style"><option value="wood">胡桃木</option><option value="green">经典绿</option><option value="blue">海洋蓝</option><option value="marble">大理石</option></select></label>
+<main id="menu">
+<div class="logo"><svg viewBox="0 0 45 45" id="logo" aria-hidden="true"></svg><h1>国际象棋</h1></div>
+<button class="big" id="mcont" hidden>继续对局</button>
+<button class="big" id="mstart">开始游戏</button>
+<button class="btn" id="mset">⚙︎ 设置</button>
+<div class="bar"><button class="btn" id="hbtn">对局历史</button><button class="btn" id="ebtn">摆棋</button><button class="btn" id="wbtn">观战</button></div>
+</main>
+<main id="setup" hidden>
+<div class="top"><button class="btn" id="pback" aria-label="返回">←</button><strong>机器人</strong><span class="sp"></span></div>
+<div class="lvhead"><span id="lvname"></span> <b id="lvnum"></b></div>
+<input type="range" id="lv" min="200" max="3200" step="200" aria-label="机器人分数">
+<h2>引擎 1</h2>
+<button class="engine" aria-pressed="true" aria-label="Stockfish 18 引擎"><svg viewBox="0 0 64 64"><g fill="#cfccc4"><path d="M16 2h4v12h-4zM24 2h4v12h-4zM32 2h4v12h-4zM40 2h4v12h-4zM16 50h4v12h-4zM24 50h4v12h-4zM32 50h4v12h-4zM40 50h4v12h-4zM2 16h12v4H2zM2 24h12v4H2zM2 32h12v4H2zM2 40h12v4H2zM50 16h12v4H50zM50 24h12v4H50zM50 32h12v4H50zM50 40h12v4H50z"/></g><rect x="10" y="10" width="44" height="44" rx="6" fill="#4a4845"/><text x="32" y="40" text-anchor="middle" font-size="24" font-weight="800" font-family="system-ui" fill="#f1efe9">18</text></svg></button>
+<div class="dim">Stockfish 18</div>
+<div class="bottom">
+<div class="pick"><button class="btn" id="optbtn" aria-expanded="false">选项 ▾</button>
+<div class="colors" role="group" aria-label="执棋颜色"><button id="cw" aria-label="执白"></button><button id="cr" aria-label="随机">?</button><button id="cb" aria-label="执黑"></button></div></div>
+<section class="set" id="opts" hidden>
 <label for="tc"><span>计时器（每方）</span><select id="tc"><option value="0">关闭</option><option value="1">1 分钟</option><option value="3">3 分钟</option><option value="5">5 分钟</option><option value="10">10 分钟</option><option value="30">30 分钟</option></select></label>
+<label><span>允许提示（每局 3 次）</span><input type="checkbox" id="g-hint"></label>
+<label><span>允许悔棋</span><input type="checkbox" id="g-undo"></label>
+<label><span>局势条</span><input type="checkbox" id="g-bar"></label>
+<label><span>建议箭头</span><input type="checkbox" id="g-sug"></label>
+<label><span>威胁箭头</span><input type="checkbox" id="g-thr"></label>
+<label><span>走法反馈</span><input type="checkbox" id="g-fb"></label>
+</section>
+<button class="big" id="play">下棋</button>
+</div>
+</main>
+<main id="settings" hidden>
+<div class="top"><button class="btn" id="sback" aria-label="返回">←</button><strong>设置</strong><span class="sp"></span></div>
+<section class="set">
+<label for="board-style"><span>棋盘样式</span><select id="board-style"><option value="wood">胡桃木</option><option value="green">经典绿</option><option value="blue">海洋蓝</option><option value="marble">大理石</option></select></label>
+<label><span>声音</span><button class="btn" id="snd"></button></label>
 <label for="full"><span>完整版引擎（超过 100MB，建议用 Wi-Fi）</span><input type="checkbox" id="full"></label>
 <div class="dim" id="sfs" aria-live="polite"></div>
 </section>
+</main>
+<main id="game" hidden>
+<div class="top"><button class="btn" id="gback" aria-label="回主菜单">←</button><strong>对战机器人</strong><span class="sp"></span></div>
+<div id="moves" aria-label="走法记录"></div>
+<div class="ev" id="gev" hidden><div class="track"><div id="gfill"></div></div><span id="gnum"></span></div>
+<div class="player"><div class="avatar" id="av0"></div><div class="who"><strong id="nm0"></strong><div class="taken" id="tk0"></div></div><div class="clock" id="ck0"></div></div>
+<div class="wrap"><div id="board"></div><svg id="garrow" viewBox="0 0 8 8"></svg></div>
+<div class="player"><div class="avatar" id="av1"></div><div class="who"><strong id="nm1"></strong><div class="taken" id="tk1"></div></div><div class="clock" id="ck1"></div></div>
+<div id="status" aria-live="polite"></div>
+<div id="gfb" aria-live="polite"></div>
+<div id="promo" hidden></div>
+<div class="bar"><button class="btn main" id="rv">游戏回顾</button></div>
+<nav class="tools"><button id="nw"><b>＋</b>新对局</button><button id="an"><b>⌕</b>分析</button><button id="rs">认输</button><button id="undo"><b>↶</b>悔棋</button><button id="hint">提示</button></nav>
+<button id="nb" hidden></button>
 </main>
 <main id="history" hidden>
 <div class="top"><button class="btn" id="hback">← 返回</button><strong>对局历史</strong></div>
@@ -399,8 +456,10 @@ function bot(){if(over||p.side===human)return;thinking=true;draw();var id=++toke
  var msg={id:id,p:p,r:rating,max:tc?Math.max(100,clk[p.side]/30):0,seen:hist.map(function(h){return h.k;})};
  function done(m){setTimeout(function(){if(id!==token)return;thinking=false;var x=m&&find(m.f,m.t,m.pr);tick();if(over)return;if(x){push(x);played(x);}else draw();},Math.max(0,450-(Date.now()-t0)));}
  function local(){setTimeout(function(){if(id!==token)return;var q=JSON.parse(JSON.stringify(msg.p));done(think(q,msg.r,msg.seen,msg.max));},50);}
- if(rating>=1400&&SF.state!=='fail'){var mine=hist.map(function(h){return h.m;}),q=JSON.parse(JSON.stringify(p));
-  sfReady.then(function(ok){if(id!==token)return;if(!ok){token--;bot();return;}t0=Date.now();sfBot(mine,msg.r,msg.max,function(s){done(fromUci(q,s));});});return;}
+ if(SF.state!=='fail'){var mine=hist.map(function(h){return h.m;}),q=JSON.parse(JSON.stringify(p));
+  sfReady.then(function(ok){if(id!==token)return;if(!ok){token--;bot();return;}t0=Date.now();
+   var any=legal(q);if(msg.r<1400&&Math.random()<LEVELS[msg.r][3]){done(any[Math.floor(Math.random()*any.length)]);return;}
+   sfBot(mine,msg.r,msg.max,function(s){done(fromUci(q,s));});});return;}
  msg.r=Math.min(msg.r,1800);
  try{if(!worker){var src=$('core').textContent+';onmessage=function(e){var d=e.data;postMessage({id:d.id,m:think(d.p,d.r,d.seen,d.max)});};';
    worker=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));}
@@ -409,7 +468,7 @@ function bot(){if(over||p.side===human)return;thinking=true;draw();var id=++toke
 function clearHint(){hint=null;hintAt=-1;}
 function stop(){clearHint();token++;sfCancel('bot');thinking=false;if(worker){worker.terminate();worker=null;}sel=-1;$('promo').hidden=true;}
 function fresh(h){hints=3;stop();if(!over&&hist.length>=(human>0?1:2))record('未下完');gid=Date.now();human=h;gameFen=base='';hist=[];p=newPos();over='';flag=0;resigned=false;resetClocks();last=Date.now();save();draw();bot();}
-function level(){$('lvnum').textContent=rating;$('lvname').textContent='机器人分数 · '+NAMES[rating];}
+function level(){$('lvnum').textContent=rating;$('lvname').textContent=NAMES[rating];}
 $('lv').oninput=function(){rating=+this.value;level();players();save();};
 $('tc').onchange=function(){tc=+this.value;if(!flag){resetClocks();last=Date.now();}save();clocks();};
 $('rs').onclick=function(){if(!armed){armed=1;this.textContent='再点一次确认';return;}resigned=true;stop();status();save();draw();ending();};
@@ -455,15 +514,18 @@ function sfSearch(opts,moves,go,onInfo,fen){return new Promise(function(res){var
   if(t[0]==='info'){var d=/ depth (\d+)/.exec(s),sc=/ score (cp|mate) (-?\d+)/.exec(s),m=/ pv (.+)$/.exec(s),n=/ multipv (\d+)/.exec(s);
    if(d&&sc&&m&&!/bound/.test(s)){var x=+sc[2],v=sc[1]==='cp'?x:(x>0?100000-(2*x-1):-(100000+2*x));pv[n?n[1]:1]={u:m[1].split(' ')[0],line:m[1].split(' '),v:v,d:+d[1]};if(onInfo)onInfo(pv);}}
   else if(t[0]==='bestmove'){SF.on=null;res({best:t[1],pv:pv});}};
- opts.forEach(function(o){SF.w.postMessage('setoption name '+o[0]+' value '+o[1]);});
+ [['Skill Level',20]].concat(opts).forEach(function(o){SF.w.postMessage('setoption name '+o[0]+' value '+o[1]);});
  SF.w.postMessage('position '+(fen?'fen '+fen:'startpos')+(moves.length?' moves '+moves.map(uciMove).join(' '):''));
  SF.w.postMessage(go);});}
 // one search at a time; a cancelled job is skipped or stopped
 function sfJob(kind,fn){var g=++SF.gen[kind];function live(){return g===SF.gen[kind];}
  SF.chain=SF.chain.then(function(){if(!live())return;SF.kind=kind;return fn(live).then(function(){SF.kind=null;});}).catch(function(){SF.kind=null;});}
 function sfCancel(kind){SF.gen[kind]++;if(SF.kind===kind&&SF.w)SF.w.postMessage('stop');}
-function sfBot(moves,r,maxMs,cb){var fen=base;var full=r>=3200,ms=Math.min(full?3000:1200,maxMs||1e9);
- sfJob('bot',function(live){return sfSearch([['MultiPV',1],['UCI_LimitStrength',!full],['UCI_Elo',Math.min(r,3190)]],moves,'go movetime '+Math.round(ms),null,fen).then(function(o){if(live())cb(o.best);});});}
+// Stockfish only limits itself down to 1320; below that use its weakest skill and a very shallow search
+var LOWDEPTH={200:1,400:1,600:2,800:3,1000:4,1200:5};
+function sfBot(moves,r,maxMs,cb){var fen=base;var full=r>=3200,low=r<1320,ms=Math.min(full?3000:1200,maxMs||1e9);
+ var opts=[['MultiPV',1],['UCI_LimitStrength',!full&&!low]];if(low)opts.push(['Skill Level',0]);else if(!full)opts.push(['UCI_Elo',Math.min(r,3190)]);
+ sfJob('bot',function(live){return sfSearch(opts,moves,low?'go depth '+(LOWDEPTH[r]||5):'go movetime '+Math.round(ms),null,fen).then(function(o){if(live())cb(o.best);});});}
 function sfList(q,pv){return Object.keys(pv).sort(function(a,b){return a-b;}).map(function(k){var x=pv[k],m=fromUci(q,x.u);return m&&{f:m.f,t:m.t,pr:m.pr,v:x.v,line:x.line};}).filter(Boolean);}
 // review: top two moves, plus the score of the move actually played
 function sfReview(q,moves,played,cb){var fen=base;var strong=[['UCI_LimitStrength',false],['MultiPV',2]];
@@ -796,6 +858,49 @@ $('eside').onchange=function(){$('emsg').textContent='';try{localStorage.setItem
 [['eplayw',1],['eplayb',-1]].forEach(function(k){$(k[0]).onclick=function(){var f=eready();if(!f)return;unlock();leaveEditor();startFrom(f,k[1]);};});
 $('eana').onclick=function(){var f=eready();if(!f)return;$('editor').hidden=true;openReview(true,{h:1,f:f,res:'',m:[],back:showEditor});};
 eload();
+
+// ---- menu, robot setup, settings and in-game helpers ----
+var GO={hint:true,undo:true,bar:false,sug:false,thr:false,fb:false},color='w',LIVE={},liveAsk='';
+try{Object.assign(GO,JSON.parse(localStorage.getItem('chessOpt')||'{}'));color=localStorage.getItem('chessColor')||'w';}catch(e){}
+var SCREENS=['menu','setup','settings','game','history','watch','editor','review'];
+function screen(id){SCREENS.forEach(function(n){$(n).hidden=n!==id;});window.scrollTo(0,0);}
+function showMenu(){stop();cancel();reviewing=true;screen('menu');$('mcont').hidden=!hist.length||!!over;}
+function showGame(){screen('game');reviewing=false;last=Date.now();draw();bot();}
+function colours(){['w','r','b'].forEach(function(c){$('c'+c).className=c===color?'on':'';});}
+$('cw').innerHTML=svg(6);$('cb').innerHTML=svg(-6);$('logo').outerHTML=svg(2).replace('<svg ','<svg id="logo" ');
+['w','r','b'].forEach(function(c){$('c'+c).onclick=function(){color=c;try{localStorage.setItem('chessColor',c);}catch(e){}colours();};});colours();
+Object.keys(GO).forEach(function(k){var box=$('g-'+k);box.checked=!!GO[k];box.onchange=function(){GO[k]=box.checked;try{localStorage.setItem('chessOpt',JSON.stringify(GO));}catch(e){}};});
+$('optbtn').onclick=function(){var o=$('opts');o.hidden=!o.hidden;this.setAttribute('aria-expanded',!o.hidden);};
+$('mstart').onclick=function(){screen('setup');};
+$('nw').onclick=function(){stop();cancel();reviewing=true;screen('setup');};
+$('pback').onclick=showMenu;$('mset').onclick=function(){screen('settings');};$('sback').onclick=showMenu;$('gback').onclick=showMenu;
+$('mcont').onclick=showGame;
+$('play').onclick=function(){unlock();LIVE={};screen('game');reviewing=false;fresh(color==='w'?1:color==='b'?-1:Math.random()<.5?1:-1);};
+['hbtn','wbtn','ebtn'].forEach(function(id){var open=$(id).onclick;$(id).onclick=function(){$('menu').hidden=true;open.call(this);};});
+$('hback').onclick=showMenu;
+$('wback').onclick=function(){wpause();base=gameFen;showMenu();};
+$('eback').onclick=showMenu;
+// arrows, score bar and move feedback during a game
+function garrows(list){$('garrow').innerHTML=list.map(function(m){var xy=function(s){var c=s&7,r=s>>4;if(human<0){c=7-c;r=7-r;}return[c+.5,r+.5];},f=xy(m.f),t=xy(m.t),dx=t[0]-f[0],dy=t[1]-f[1],d=Math.hypot(dx,dy);dx/=d;dy/=d;var bx=t[0]-dx*.45,by=t[1]-dy*.45,col=m.col||'#f2a623';
+  return '<g fill="'+col+'" stroke="'+col+'" opacity=".82"><line x1="'+f[0]+'" y1="'+f[1]+'" x2="'+bx+'" y2="'+by+'" stroke-width="'+(m.col?.13:.19)+'"/><path stroke="none" d="M'+t[0]+' '+t[1]+'L'+(bx-dy*.3)+' '+(by+dx*.3)+'L'+(bx+dy*.3)+' '+(by-dx*.3)+'z"/></g>';}).join('');}
+function livePaint(){$('hint').hidden=!GO.hint;$('undo').hidden=!GO.undo;
+ var k=key(clone(p)),r=LIVE[k],mine=!over&&p.side===human,a=[];
+ if(GO.thr&&mine)a=threats(p);
+ if(GO.sug&&mine&&r&&r.list[0])a.push({f:r.list[0].f,t:r.list[0].t});
+ garrows(a);
+ $('gev').hidden=!GO.bar;if(GO.bar&&r){var w=p.side*(r.list.length?r.list[0].v:r.end);$('gfill').style.width=winp(w)+'%';$('gnum').textContent=evtext(w);}
+ // grade your latest move once the position before and after it have both been looked at
+ var text='';if(GO.fb){var n=hist.length-1;while(n>=0&&hist[n].m.p*human<0)n--;
+  if(n>=0){var h=hist[n],before=LIVE[h.k],afterKey=n+1<hist.length?hist[n+1].k:k,after=LIVE[afterKey];
+   if(before&&after&&before.list.length){var q=fromFEN(gameFen);for(var i=0;i<n;i++)make(q,hist[i].m);
+    var t=before.list[0],top=t.f===h.f&&t.t===h.t&&t.pr===h.pr,c=grade(q,h.m,n?hist[n-1].m:null,before.list,winp(after.list.length?-after.list[0].v:-after.end),top).c;
+    text='<span class="ic" style="background:'+CLS[c][2]+'">'+CLS[c][1]+'</span>'+name(0,h.m)+'：'+CLS[c][0];}}}
+ $('gfb').innerHTML=text;
+ // look at the current position if an option needs it
+ if((GO.bar||GO.sug||GO.fb)&&!r&&!over&&!reviewing&&!$('game').hidden&&liveAsk!==k+'#'+rid){
+  ask(clone(p),20,600,function(res){LIVE[k]=res;livePaint();},hist.map(function(x){return x.m;}),null,false);liveAsk=k+'#'+rid;}}
+var plainDraw=draw;draw=function(){plainDraw();livePaint();};
+showMenu();
 </script>
 </body>
 </html>
