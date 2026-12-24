@@ -13,3 +13,5 @@
 [stockfish.js](https://github.com/nmrugg/stockfish.js)（GPLv3）。
 页面里可选完整版（超过 100MB）。
 发布时由工作流从 npm 下载，源代码见上述链接。
+
+棋子图案：Colin M.L. Burnett 的 cburnett 套装（GPLv2+），取自 lichess-org/lila。
