@@ -60,6 +60,11 @@
 .sq.bad{box-shadow:inset 0 0 0 100px rgba(235,70,60,.65)}.sq.hin{box-shadow:inset 0 0 0 4px var(--accent)}
 #puzzle .zfoot{margin-top:auto}#zlist>div{max-height:80vh}#zgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;overflow-y:auto;min-height:0}
 #zgrid button{border:0;border-radius:8px;padding:10px 0;background:var(--card);color:var(--fg);font:700 15px system-ui;cursor:pointer}#zgrid button.done{background:var(--accent);color:#fff}#zgrid button:disabled{opacity:.35}
+#rank{display:flex;flex-direction:column;gap:12px;min-height:100vh;min-height:100dvh}#rank[hidden]{display:none}#rank .top #kback{min-width:44px}
+.kcard{background:var(--card);border-radius:16px;padding:18px;text-align:center;display:flex;flex-direction:column;gap:8px}#ktier{font-size:22px;font-weight:700}#kscore{font-size:52px;font-weight:800;line-height:1}
+.kcard .xpbar{flex:none;background:var(--bg)}#kfill{height:100%;background:var(--accent)}
+#klog div{display:flex;justify-content:space-between;gap:8px;padding:6px 4px;border-bottom:1px solid var(--line)}#klog .up{color:var(--accent);font-weight:700}#klog .down{color:#e0645a;font-weight:700}
+#rank #kplay{margin-top:auto}#endrank{font-weight:700;font-size:18px;color:var(--fg)!important}#endrank:empty{display:none}
 </style>
 <title>国际象棋对战机器人</title>
 <meta name="claude:search" content="国际象棋网页游戏，可以跟机器人下棋。机器人分数从200到1800可调，分数越高越难。支持执白或执黑、悔棋、走法提示点。Chess vs computer bot.">
@@ -174,8 +179,17 @@ h2{font-size:16px;margin:8px 0 0;color:var(--mute)}
 </main>
 <main id="start" hidden>
 <div class="top"><button class="btn" id="stback" aria-label="返回">←</button><strong>开始游戏</strong><span class="sp"></span></div>
+<button class="big" id="mrank">排位模式</button>
 <button class="big" id="mbot">跟机器人玩</button>
 <button class="big" id="mduel">双人对战</button>
+</main>
+<main id="rank" hidden>
+<div class="top"><button class="btn" id="kback" aria-label="返回">←</button><strong>排位模式</strong><span class="sp"></span></div>
+<div class="kcard"><div id="ktier"></div><div id="kscore"></div><div class="xpbar"><div id="kfill"></div></div><div class="dim" id="knext"></div><div class="dim" id="kstat"></div></div>
+<div class="set"><label for="ktc"><span>计时器（每方）</span><select id="ktc"><option value="3">3 分钟</option><option value="5">5 分钟</option><option value="10">10 分钟</option><option value="30">30 分钟</option></select></label></div>
+<div class="dim">排位时不能用提示、悔棋、箭头和分析。赢了加分，输了扣分。</div>
+<div id="klog"></div>
+<button class="big" id="kplay"></button>
 </main>
 <main id="setup" hidden>
 <div class="top"><button class="btn" id="pback" aria-label="返回">←</button><strong>机器人</strong><span class="sp"></span></div>
@@ -253,7 +267,7 @@ h2{font-size:16px;margin:8px 0 0;color:var(--mute)}
 <div id="promo" hidden></div>
 <div class="bar"><button class="btn main" id="rv">游戏回顾</button></div>
 <nav class="tools"><button id="opt">选项</button><button id="rs">中止</button><button id="hint">提示</button><button id="undo">撤销</button></nav>
-<div class="endbox" id="endbox" role="dialog" aria-labelledby="endtitle" hidden><div><h2 id="endtitle"></h2><p id="endwhy"></p><button class="big" id="endrv">游戏回顾</button><button class="btn" id="endnew">新对局</button><button class="btn" id="endclose">看棋盘</button></div></div>
+<div class="endbox" id="endbox" role="dialog" aria-labelledby="endtitle" hidden><div><h2 id="endtitle"></h2><p id="endwhy"></p><p id="endrank"></p><button class="big" id="endrv">游戏回顾</button><button class="btn" id="endnew">新对局</button><button class="btn" id="endclose">看棋盘</button></div></div>
 <div id="sheet" hidden><div><button class="btn" id="nw">新对局</button><button class="btn" id="an">分析棋盘</button><button class="btn" id="sedit">摆棋</button><button class="btn" id="sopt">设置</button><button class="btn" id="smenu">回主菜单</button><button class="btn" id="sclose">取消</button></div></div>
 <button id="nb" hidden></button>
 </main>
@@ -482,16 +496,16 @@ function toFEN(q){var rows=[];for(var r=0;r<8;r++){var t='',e=0;for(var c=0;c<8;
  var cs=(q.castle&1?'K':'')+(q.castle&2?'Q':'')+(q.castle&4?'k':'')+(q.castle&8?'q':'');return rows.join('/')+' '+(q.side>0?'w':'b')+' '+(cs||'-')+' - 0 1';}
 function fromFEN(f){if(!f)return newPos();var a=f.split(' '),q=newPos();q.b.fill(0);a[0].split('/').forEach(function(row,r){var c=0;row.split('').forEach(function(ch){if(+ch){c+=+ch;return;}var t=LETTER.indexOf(ch.toLowerCase()),v=ch===ch.toUpperCase()?t:-t;q.b[r*16+c]=v;if(t===6){if(v>0)q.k.w=r*16+c;else q.k.bl=r*16+c;}c++;});});
  q.side=a[1]==='b'?-1:1;q.castle=(/K/.test(a[2])?1:0)|(/Q/.test(a[2])?2:0)|(/k/.test(a[2])?4:0)|(/q/.test(a[2])?8:0);return q;}
-function save(){record();try{localStorage.setItem('chess1',JSON.stringify({f:gameFen,g:gid,hn:hints,h:human,r:rating,b:gameBot,tc:tc,c:[clk[1],clk[-1]],fl:flag,rs:resigned,s:sound,m:hist.map(function(x){return[x.f,x.t,x.pr];})}));}catch(e){}}
+function save(){record();try{localStorage.setItem('chess1',JSON.stringify({f:gameFen,g:gid,hn:hints,h:human,r:rating,b:gameBot,rk:rk,tc:tc,c:[clk[1],clk[-1]],fl:flag,rs:resigned,s:sound,m:hist.map(function(x){return[x.f,x.t,x.pr];})}));}catch(e){}}
 function find(f,t,pr){return legal(p).filter(function(m){return m.f===f&&m.t===t&&m.pr===pr;})[0];}
 function sqn(s){return 'abcdefgh'[s&7]+(8-(s>>4));}
-var hints=3,hint=null,hintAt=-1,gid=Date.now(),restoring=false,fromHistory=false;
+var rk=null,nextRk=null,hints=3,hint=null,hintAt=-1,gid=Date.now(),restoring=false,fromHistory=false;
 function games(){try{var a=JSON.parse(localStorage.getItem('chessHist'));return Array.isArray(a)?a:[];}catch(e){return[];}}
 function keep(a){try{localStorage.setItem('chessHist',JSON.stringify(a.slice(0,200)));}catch(e){}}
 // a finished (or abandoned) game is stored once; undoing a finished game takes it out again
 function record(result){if(restoring)return;var a=games(),i=a.map(function(g){return g.id;}).indexOf(gid),res=result||over;
  if(!res||!hist.length){if(i>=0){a.splice(i,1);keep(a);}return;}
- var g={id:gid,t:i>=0?a[i].t:Date.now(),h:human,r:rating,b:gameBot,f:gameFen,res:res,m:hist.map(function(x){return[x.f,x.t,x.pr];})};
+ var g={id:gid,t:i>=0?a[i].t:Date.now(),h:human,r:rating,b:gameBot,rk:!!rk,f:gameFen,res:res,m:hist.map(function(x){return[x.f,x.t,x.pr];})};
  if(i>=0)a[i]=g;else a.unshift(g);keep(a);}
 function push(m){var k=key(p),u=make(p,m);hist.push({f:m.f,t:m.t,pr:m.pr,m:m,u:u,k:k,san:(m.fl===3?(m.t>m.f?'O-O':'O-O-O'):['','','N','B','R','Q','K'][Math.abs(m.p)]+sqn(m.f)+(m.c||m.fl===2?'x':'-')+sqn(m.t)+(m.pr?'='+['','','N','B','R','Q'][m.pr]:''))});status();save();}
 function pop(){var h=hist.pop();unmake(p,h.m,h.u);}
@@ -565,14 +579,14 @@ function bot(){if(over||p.side===human)return;thinking=true;draw();var id=++toke
   worker.onerror=function(){worker=null;local();};worker.postMessage(msg);}catch(e){local();}}
 function clearHint(){hint=null;hintAt=-1;}
 function stop(){pre=[];clearHint();token++;sfCancel('bot');thinking=false;if(worker){worker.terminate();worker=null;}sel=-1;$('promo').hidden=true;}
-function fresh(h){hints=3;stop();if(!over&&hist.length>=(human>0?1:2))record('未下完');gid=Date.now();human=h;gameFen=base='';hist=[];p=newPos();over='';flag=0;resigned=false;resetClocks();last=Date.now();save();draw();bot();}
+function fresh(h){if(!nextRk&&rankBlock())return;hints=3;stop();if(!over&&hist.length>=(human>0?1:2))record('未下完');rankLeave();gid=Date.now();human=h;gameFen=base='';hist=[];p=newPos();over='';flag=0;resigned=false;resetClocks();last=Date.now();save();draw();bot();}
 function level(){showPick();}
 $('lv').oninput=function(){sfR=+this.value;try{localStorage.setItem('chessSfR',sfR);}catch(e){}showPick();};
 $('tc').onchange=function(){tc=+this.value;if(!flag){resetClocks();last=Date.now();}save();clocks();};
 $('rs').onclick=function(){if(!armed){armed=1;this.textContent='再点一次确认';return;}resigned=true;stop();status();save();draw();ending();};
 $('snd').onclick=function(){sound=!sound;save();draw();};
 $('nw').onclick=function(){fresh(1);};$('nb').onclick=function(){fresh(-1);};
-$('undo').onclick=function(){tick();if(flag||resigned)return;stop();do{pop();}while(hist.length&&p.side!==human);status();save();draw();bot();};
+$('undo').onclick=function(){tick();if(rk||flag||resigned)return;stop();do{pop();}while(hist.length&&p.side!==human);status();save();draw();bot();};
 // ---- Stockfish 18 (UCI, runs in its own worker) ----
 var FULL=false;try{FULL=localStorage.getItem('chessFull')==='1';}catch(e){}
 var SF={w:null,state:'loading',on:null,chain:Promise.resolve(),kind:null,gen:{bot:0,an:0}};
@@ -818,7 +832,7 @@ function showHistory(){tick();clearHint();reviewing=true;var a=games(),L=$('hlis
   var c=document.createElement('div'),head=document.createElement('div'),info=document.createElement('div'),bar=document.createElement('div'),when=new Date(g.t);
   c.className='game';bar.className='bar';info.className='dim';
   head.innerHTML='<strong></strong>';head.firstChild.textContent=g.res;
-  info.textContent=(when.getMonth()+1)+'月'+when.getDate()+'日 '+when.getHours()+':'+('0'+when.getMinutes()).slice(-2)+(g.f?' · 自定义局面':'')+(g.two?' · 双人对战':' · '+((botById(g.b)||{}).n||'机器人')+' '+g.r+' · 你执'+(g.h>0?'白':'黑'))+' · '+Math.ceil(g.m.length/2)+' 回合';
+  info.textContent=(when.getMonth()+1)+'月'+when.getDate()+'日 '+when.getHours()+':'+('0'+when.getMinutes()).slice(-2)+(g.f?' · 自定义局面':'')+(g.two?' · 双人对战':' · '+(g.rk?'排位 · ':'')+((botById(g.b)||{}).n||'机器人')+' '+g.r+' · 你执'+(g.h>0?'白':'黑'))+' · '+Math.ceil(g.m.length/2)+' 回合';
   [['回顾',function(){openReview(false,g);}],['分析',function(){openReview(true,g);}],['删除',function(){if(!this.dataset.c){this.dataset.c=1;this.textContent='确认删除';return;}keep(games().filter(function(x){return x.id!==g.id;}));showHistory();}]].forEach(function(k){var b=document.createElement('button');b.className='btn';b.textContent=k[0];b.onclick=k[1];bar.appendChild(b);});
   c.appendChild(head);c.appendChild(info);c.appendChild(bar);L.appendChild(c);});
  $('hsum').textContent=a.length?'共 '+a.length+' 局 · 胜 '+w+' · 负 '+l+' · 平 '+d:'还没有记录。下完一局后会自动保存到这里。';
@@ -903,7 +917,7 @@ function moveList(){var box=$('rvmoves'),F=RV.free,list=F?F.moves:RV.moves,at=F?
   b.onclick=function(){stopDemo();nav(function(){return k+1;});};box.appendChild(b);});
  var on=box.querySelector('.on');if(on)box.scrollLeft=on.offsetLeft-box.offsetLeft-box.clientWidth/2;}
 sfNote();
-try{var S=JSON.parse(localStorage.getItem('chess1'));if(S){restoring=true;gid=S.g||Date.now();gameFen=base=S.f||'';p=fromFEN(gameFen);if(S.hn!==undefined)hints=S.hn;human=S.h;if(NAMES[S.r])rating=S.r;gameBot=S.b||null;if(S.tc!==undefined)tc=S.tc;else tc=0;if(S.s===false)sound=false;resetClocks();S.m.forEach(function(a){var m=find(a[0],a[1],a[2]);if(m)push(m);});if(S.c){clk={1:S.c[0],'-1':S.c[1]};flag=S.fl||0;resigned=!!S.rs;}}}catch(e){}
+try{var S=JSON.parse(localStorage.getItem('chess1'));if(S){restoring=true;gid=S.g||Date.now();gameFen=base=S.f||'';p=fromFEN(gameFen);if(S.hn!==undefined)hints=S.hn;human=S.h;if(NAMES[S.r])rating=S.r;gameBot=S.b||null;rk=S.rk||null;if(S.tc!==undefined)tc=S.tc;else tc=0;if(S.s===false)sound=false;resetClocks();S.m.forEach(function(a){var m=find(a[0],a[1],a[2]);if(m)push(m);});if(S.c){clk={1:S.c[0],'-1':S.c[1]};flag=S.fl||0;resigned=!!S.rs;}}}catch(e){}
 restoring=false;
 function boardStyle(v){document.documentElement.setAttribute('data-board',v);$('board-style').value=v;}
 var bs='gray';try{bs=localStorage.getItem('chessBoard2')||'gray';}catch(e){}boardStyle(bs);
@@ -911,7 +925,7 @@ $('board-style').onchange=function(){boardStyle(this.value);try{localStorage.set
 $('lv').value=rating;$('tc').value=tc;level();status();if(over)record();draw();bot();
 
 // ---- hint: the strongest engine's move, three per game ----
-$('hint').onclick=function(){if(over||thinking||p.side!==human||!hints)return;var at=hist.length,q=clone(p);hint=null;hintAt=at;draw();
+$('hint').onclick=function(){if(rk||over||thinking||p.side!==human||!hints)return;var at=hist.length,q=clone(p);hint=null;hintAt=at;draw();
  ask(q,20,800,function(r){if(hintAt!==at||hist.length!==at||!r.list.length)return;hint=full(clone(p),r.list[0]);hints--;sel=-1;save();draw();},hist.map(function(h){return h.m;}),null,false);};
 // ---- bot against bot ----
 // showy play: take the best sacrifice as long as it does not give away too much
@@ -985,7 +999,7 @@ function edraw(){var B=$('eboard');B.innerHTML='';for(var n=0;n<64;n++){(functio
 function showEditor(){reviewing=true;$('game').hidden=true;$('editor').hidden=false;edraw();}
 function leaveEditor(){reviewing=false;$('editor').hidden=true;$('game').hidden=false;last=Date.now();}
 function eset(q){ED.b=q.b.slice();$('eside').value=q.side>0?'w':'b';$('emsg').textContent='';try{localStorage.setItem('chessEdit',toFEN(epos()));}catch(e){}edraw();}
-function startFrom(fen,h){stop();if(!over&&hist.length>=(human>0?1:2))record('未下完');gid=Date.now();hints=3;human=h;gameFen=base=fen;hist=[];p=fromFEN(fen);over='';flag=0;resigned=false;resetClocks();last=Date.now();status();save();draw();bot();}
+function startFrom(fen,h){if(rankBlock())return;stop();if(!over&&hist.length>=(human>0?1:2))record('未下完');gid=Date.now();hints=3;human=h;gameFen=base=fen;hist=[];p=fromFEN(fen);over='';flag=0;resigned=false;resetClocks();last=Date.now();status();save();draw();bot();}
 function eready(){var q=epos(),err=eerror(q);$('emsg').textContent=err;return err?'':toFEN(q);}
 $('ebtn').onclick=function(){tick();stop();cancel();$('emsg').textContent='';showEditor();};
 $('eback').onclick=function(){leaveEditor();draw();bot();};
@@ -1001,7 +1015,7 @@ eload();
 // ---- menu, robot setup, settings and in-game helpers ----
 var pre=[],from='menu',GO={pre:true,multi:true,hint:true,undo:true,bar:false,sug:false,thr:false,fb:false},color='w',LIVE={},liveAsk='';
 try{Object.assign(GO,JSON.parse(localStorage.getItem('chessOpt')||'{}'));color=localStorage.getItem('chessColor')||'w';}catch(e){}
-var SCREENS=['puzzle','start','duel','menu','setup','settings','game','history','watch','editor','review'];
+var SCREENS=['rank','puzzle','start','duel','menu','setup','settings','game','history','watch','editor','review'];
 function screen(id){SCREENS.forEach(function(n){$(n).hidden=n!==id;});window.scrollTo(0,0);}
 function showMenu(){stop();cancel();reviewing=true;screen('menu');$('mcont').hidden=!hist.length||!!over;}
 function showGame(){screen('game');reviewing=false;last=Date.now();draw();bot();}
@@ -1012,24 +1026,24 @@ Object.keys(GO).forEach(function(k){var box=$('g-'+k);box.checked=!!GO[k];box.on
 $('optbtn').onclick=function(){var o=$('opts');o.hidden=!o.hidden;this.setAttribute('aria-expanded',!o.hidden);};
 $('mstart').onclick=function(){screen('start');};
 $('mbot').onclick=function(){showPick();screen('setup');};$('stback').onclick=showMenu;
-$('nw').onclick=function(){stop();cancel();reviewing=true;screen('setup');};
+$('nw').onclick=function(){if(rankBlock())return;stop();cancel();reviewing=true;screen('setup');};
 $('pback').onclick=function(){screen('start');};$('mset').onclick=function(){screen('settings');};$('sback').onclick=showMenu;$('gback').onclick=showMenu;
 $('mcont').onclick=showGame;
-$('play').onclick=function(){unlock();LIVE={};screen('game');reviewing=false;var side=color==='w'?1:color==='b'?-1:Math.random()<.5?1:-1;
+$('play').onclick=function(){if(rankBlock())return;unlock();LIVE={};screen('game');reviewing=false;var side=color==='w'?1:color==='b'?-1:Math.random()<.5?1:-1;
  var was=[rating,gameBot],b=botById(pick);
  // an unfinished game keeps its own opponent in the history
- if(!over&&hist.length>=(human>0?1:2))record('未下完');hist=[];rating=b?b.r:sfR;gameBot=pick;fresh(side);};
+ if(!over&&hist.length>=(human>0?1:2))record('未下完');hist=[];rankLeave();rating=b?b.r:sfR;gameBot=pick;fresh(side);};
 ['hbtn','wbtn'].forEach(function(id){var open=$(id).onclick;$(id).onclick=function(){$('menu').hidden=true;open.call(this);};});
 $('hback').onclick=showMenu;
 $('wback').onclick=function(){wpause();base=gameFen;showMenu();};
 function ret(){if(from==='game')showGame();else if(from==='setup')screen('setup');else showMenu();}
 function openSettings(o){from=o;stop();cancel();reviewing=true;screen('settings');}
 var rawEditor=$('ebtn').onclick;
-function openEditor(o){from=o;SCREENS.forEach(function(n){$(n).hidden=true;});rawEditor();}
+function openEditor(o){if(rankBlock())return;from=o;SCREENS.forEach(function(n){$(n).hidden=true;});rawEditor();}
 $('ebtn').onclick=function(){openEditor('setup');};$('eback').onclick=ret;
 $('mset').onclick=function(){openSettings('menu');};$('oset').onclick=function(){openSettings('setup');};$('sback').onclick=ret;
 function sheet(on){$('sheet').hidden=!on;}
-$('opt').onclick=function(){$('an').disabled=!hist.length;sheet(true);};$('sclose').onclick=function(){sheet(false);};$('sheet').onclick=function(e){if(e.target===this)sheet(false);};
+$('opt').onclick=function(){$('an').disabled=ranking()||!hist.length;sheet(true);};$('sclose').onclick=function(){sheet(false);};$('sheet').onclick=function(e){if(e.target===this)sheet(false);};
 $('sedit').onclick=function(){sheet(false);openEditor('game');};$('sopt').onclick=function(){sheet(false);openSettings('game');};
 $('smenu').onclick=function(){sheet(false);showMenu();};
 var rawNew=$('nw').onclick;$('nw').onclick=function(){sheet(false);rawNew();};
@@ -1037,7 +1051,7 @@ var rawAn=$('an').onclick;$('an').onclick=function(){sheet(false);rawAn.call(thi
 var rawResign=$('rs').onclick;
 function moved(){return hist.some(function(h){return h.m.p*human>0;});}
 $('rs').onclick=function(){if(over||moved()){rawResign.call(this);return;}
- stop();cancel();hist=[];base=gameFen='';p=newPos();resetClocks();save();reviewing=true;screen('setup');};
+ stop();cancel();rankLeave();hist=[];base=gameFen='';p=newPos();resetClocks();save();reviewing=true;screen('setup');};
 // premove: chosen while the bot is thinking, played as soon as it has moved
 // the board as it will look once the queued premoves have been played
 function shown(){if(!pre||!pre.length)return p.b;var b=p.b.slice();
@@ -1079,26 +1093,27 @@ var CHIP=document.querySelector('.engine').innerHTML;
 // arrows, score bar and move feedback during a game
 function garrows(list){$('garrow').innerHTML=list.map(function(m){var xy=function(s){var c=s&7,r=s>>4;if(human<0){c=7-c;r=7-r;}return[c+.5,r+.5];},f=xy(m.f),t=xy(m.t),dx=t[0]-f[0],dy=t[1]-f[1],d=Math.hypot(dx,dy);dx/=d;dy/=d;var bx=t[0]-dx*.45,by=t[1]-dy*.45,col=m.col||'#f2a623';
   return '<g fill="'+col+'" stroke="'+col+'" opacity=".82"><line x1="'+f[0]+'" y1="'+f[1]+'" x2="'+bx+'" y2="'+by+'" stroke-width="'+(m.col?.13:.19)+'"/><path stroke="none" d="M'+t[0]+' '+t[1]+'L'+(bx-dy*.3)+' '+(by+dx*.3)+'L'+(bx+dy*.3)+' '+(by-dx*.3)+'z"/></g>';}).join('');}
-function livePaint(){$('hint').hidden=!GO.hint;$('undo').hidden=!GO.undo;
+function livePaint(){var G=rk&&!over?{}:GO;rankSettle();$('hint').hidden=rk?true:!GO.hint;$('undo').hidden=rk?true:!GO.undo;
+ $('an').disabled=ranking()||!hist.length;$('sedit').disabled=ranking();
  var foe=botById(gameBot);$('av0').innerHTML=foe?face(foe):CHIP;
  $('nm0').innerHTML=(foe?foe.n:NAMES[rating])+'<small>'+rating+'</small>';
  $('moves').hidden=!hist.length;$('status').className=$('status').textContent==='轮到你走'?'idle':'';
  if(!over&&!moved()){$('rs').textContent='中止';$('rs').disabled=false;}
  pre.forEach(function(m){$('s'+m.f).classList.add('pre');$('s'+m.t).classList.add('pre');});
  var k=key(clone(p)),r=LIVE[k],mine=!over&&p.side===human,a=[];
- if(GO.thr&&mine)a=threats(p);
- if(GO.sug&&mine&&r&&r.list[0])a.push({f:r.list[0].f,t:r.list[0].t});
+ if(G.thr&&mine)a=threats(p);
+ if(G.sug&&mine&&r&&r.list[0])a.push({f:r.list[0].f,t:r.list[0].t});
  garrows(a);
- $('gev').hidden=!GO.bar;if(GO.bar&&r){var w=p.side*(r.list.length?r.list[0].v:r.end);$('gfill').style.width=winp(w)+'%';$('gnum').textContent=evtext(w);}
+ $('gev').hidden=!G.bar;if(G.bar&&r){var w=p.side*(r.list.length?r.list[0].v:r.end);$('gfill').style.width=winp(w)+'%';$('gnum').textContent=evtext(w);}
  // grade your latest move once the position before and after it have both been looked at
- var text='';if(GO.fb){var n=hist.length-1;while(n>=0&&hist[n].m.p*human<0)n--;
+ var text='';if(G.fb){var n=hist.length-1;while(n>=0&&hist[n].m.p*human<0)n--;
   if(n>=0){var h=hist[n],before=LIVE[h.k],afterKey=n+1<hist.length?hist[n+1].k:k,after=LIVE[afterKey];
    if(before&&after&&before.list.length){var q=fromFEN(gameFen);for(var i=0;i<n;i++)make(q,hist[i].m);
     var t=before.list[0],top=t.f===h.f&&t.t===h.t&&t.pr===h.pr,c=grade(q,h.m,n?hist[n-1].m:null,before.list,winp(after.list.length?-after.list[0].v:-after.end),top).c;
     text='<span class="ic" style="background:'+CLS[c][2]+'">'+CLS[c][1]+'</span>'+name(0,h.m)+'：'+CLS[c][0];}}}
  $('gfb').innerHTML=text;
  // look at the current position if an option needs it
- if((GO.bar||GO.sug||GO.fb)&&!r&&!over&&!reviewing&&!$('game').hidden&&liveAsk!==k+'#'+rid){
+ if((G.bar||G.sug||G.fb)&&!r&&!over&&!reviewing&&!$('game').hidden&&liveAsk!==k+'#'+rid){
   ask(clone(p),20,600,function(res){LIVE[k]=res;livePaint();},hist.map(function(x){return x.m;}),null,false);liveAsk=k+'#'+rid;}}
 // game over: the beaten king topples, then the result pops up
 var endKey=null,endTimer=0;
@@ -1109,11 +1124,11 @@ function endPaint(){var loser=!over?0:/你赢/.test(over)?-human:/机器人赢/.
  if(!over){clearTimeout(endTimer);endKey=null;$('endbox').hidden=true;return;}
  var k=gid+over;if(k===endKey)return;endKey=k;clearTimeout(endTimer);$('endbox').hidden=true;
  endTimer=setTimeout(function(){if(endKey!==k||!over||$('game').hidden)return;
-  $('endtitle').textContent=!loser?'平局':loser===human?'你输了':'你赢了！';$('endwhy').textContent=over;sheet(false);$('endbox').hidden=false;},2200);}
+  $('endtitle').textContent=!loser?'平局':loser===human?'你输了':'你赢了！';$('endwhy').textContent=over;$('endrank').textContent=rankText();sheet(false);$('endbox').hidden=false;},2200);}
 function endHide(){$('endbox').hidden=true;}
 $('endclose').onclick=endHide;
 $('endrv').onclick=function(){endHide();$('rv').click();};
-$('endnew').onclick=function(){endHide();$('nw').click();};
+$('endnew').onclick=function(){endHide();if(rk){showMenu();rankShow();}else $('nw').click();};
 var plainDraw=draw;draw=function(){plainDraw();livePaint();endPaint();};
 // ---- two players on one phone, facing each other ----
 var D=null,dsel=-1,dtimer=0,dlast=Date.now(),darm=null;
@@ -1258,6 +1273,40 @@ $('zsel').onclick=function(){var G=$('zgrid'),open=zfirst();G.innerHTML='';PUZ.f
 $('zclose').onclick=function(){$('zlist').hidden=true;};
 $('mpuz').onclick=function(){unlock();stop();cancel();reviewing=true;screen('puzzle');var i=zs.done[zs.at]?zfirst():zs.at;if(!Z||Z.i!==i||Z.over)zload(i);else zdraw();};
 $('zback').onclick=showMenu;
+// ---- ranked games: Elo points against the engine, with no help allowed ----
+var RANK={r:800,best:800,w:0,l:0,d:0,tc:10,prev:null,log:[],last:0};
+try{Object.assign(RANK,JSON.parse(localStorage.getItem('chessRank')||'{}'));}catch(e){}
+var TIERS=[[0,'青铜'],[700,'白银'],[1000,'黄金'],[1300,'铂金'],[1600,'钻石'],[2000,'大师'],[2400,'宗师']];
+function ksave(){try{localStorage.setItem('chessRank',JSON.stringify(RANK));}catch(e){}}
+function tierAt(r){var i=0;while(i<TIERS.length-1&&r>=TIERS[i+1][0])i++;return i;}
+// a ranked game with at least one of your moves must be finished (or resigned) before anything replaces it
+function ranking(){return !!(rk&&!rk.done&&!over&&moved());}
+function rankBlock(){if(!ranking())return false;showGame();$('gfb').textContent='排位对局进行中，请先下完或认输';return true;}
+// called before any other game starts
+function rankLeave(){if(!nextRk&&RANK.prev!==null){tc=RANK.prev;RANK.prev=null;ksave();$('tc').value=tc;}rk=nextRk;nextRk=null;}
+function rankSettle(){if(!rk||rk.done||!over)return;rk.done=true;
+ if(RANK.last!==gid){var score=/平局/.test(over)?.5:/你赢/.test(over)?1:0,games=RANK.w+RANK.l+RANK.d;
+  var want=1/(1+Math.pow(10,(rk.opp-RANK.r)/400)),d=Math.round((games<10?40:24)*(score-want)),was=RANK.r;
+  RANK.r=Math.max(100,RANK.r+d);RANK.best=Math.max(RANK.best,RANK.r);RANK[score===1?'w':score===0?'l':'d']++;RANK.last=gid;
+  RANK.log.unshift({s:score,d:RANK.r-was,o:(botById(gameBot)||{}).n||'Stockfish',r:rk.opp});RANK.log=RANK.log.slice(0,10);ksave();rk.was=was;rk.now=RANK.r;}
+ save();}
+function rankText(){if(!rk||!rk.done||rk.now===undefined)return'';var d=rk.now-rk.was,a=tierAt(rk.was),b=tierAt(rk.now);
+ return'排位分 '+rk.was+' → '+rk.now+'（'+(d<0?'':'+')+d+'）'+(b>a?' 晋级 '+TIERS[b][1]+'！':b<a?' 降到 '+TIERS[b][1]:'');}
+function rankShow(){var i=tierAt(RANK.r),lo=TIERS[i][0]||100,hi=TIERS[i+1];
+ $('ktier').textContent=TIERS[i][1];$('kscore').textContent=RANK.r;$('kfill').style.width=(hi?Math.max(0,(RANK.r-lo)/(hi[0]-lo))*100:100)+'%';
+ $('knext').textContent=hi?'距离'+hi[1]+'还差 '+(hi[0]-RANK.r)+' 分':'已经是最高段位';
+ $('kstat').textContent='胜 '+RANK.w+' · 负 '+RANK.l+' · 平 '+RANK.d+' · 最高 '+RANK.best;
+ $('klog').innerHTML=RANK.log.map(function(g){return'<div><span>'+(g.s===1?'胜':g.s===0?'负':'平局')+' · '+g.o+' '+g.r+'</span><span class="'+(g.d<0?'down':'up')+'">'+(g.d<0?'':'+')+g.d+'</span></div>';}).join('');
+ $('ktc').value=RANK.tc;$('kplay').textContent=ranking()?'继续排位对局':'开始排位';screen('rank');}
+function rankPlay(){unlock();if(ranking()){showGame();return;}
+ // an opponent within one step of your rating; named bots play where one has that rating
+ var base=Math.round(RANK.r/200)*200,list=[base-200,base,base+200].filter(function(x){return x>=200&&x<=3200;});if(!list.length)list=[200];
+ var opp=list[Math.floor(Math.random()*list.length)],bot=BOTS.filter(function(b){return b.r===opp;})[0];
+ stop();if(!over&&hist.length>=(human>0?1:2)&&!(rk&&!rk.done))record('未下完');hist=[];
+ var keepTc=rk&&RANK.prev!==null?RANK.prev:tc;rk=null;nextRk={opp:opp,done:false};RANK.prev=keepTc;ksave();tc=RANK.tc;
+ rating=opp;gameBot=bot?bot.id:null;LIVE={};screen('game');reviewing=false;fresh(Math.random()<.5?1:-1);}
+$('mrank').onclick=rankShow;$('kback').onclick=function(){screen('start');};$('kplay').onclick=rankPlay;
+$('ktc').onchange=function(){RANK.tc=+this.value;ksave();};
 showMenu();
 </script>
 <script>
@@ -1268,9 +1317,9 @@ var sel=document.getElementById('lang');sel.value=lang;
 sel.onchange=function(){try{localStorage.setItem('chessLang',this.value);}catch(e){}tick();save();location.reload();};
 if(lang!=='en')return;
 document.documentElement.lang='en';
-var RULES=[[/第 (\d+) 关 · (白|黑)方走，(\d+) 步将杀/g,function(a,n,c,k){return'Puzzle '+n+' · '+(c==='白'?'White':'Black')+' to move, mate in '+k;}],[/升级了！现在是 (\d+) 级/g,'Level up! You are now level $1'],[/(\d+)月(\d+)日/g,'$2/$1'],[/(\d+) 回合/g,'$1 moves'],[/共 (\d+) 局/g,'$1 games'],[/有 (\S+) 步将杀/g,' has mate in $1'],[/可以 (\S+) 步将杀/g,'mate in $1'],[/已经形成 (\S+) 步将杀/g,' has a forced mate in $1'],
+var RULES=[[/距离(.+?)还差 (\d+) 分/g,'$2 points to $1'],[/第 (\d+) 关 · (白|黑)方走，(\d+) 步将杀/g,function(a,n,c,k){return'Puzzle '+n+' · '+(c==='白'?'White':'Black')+' to move, mate in '+k;}],[/升级了！现在是 (\d+) 级/g,'Level up! You are now level $1'],[/(\d+)月(\d+)日/g,'$2/$1'],[/(\d+) 回合/g,'$1 moves'],[/共 (\d+) 局/g,'$1 games'],[/有 (\S+) 步将杀/g,' has mate in $1'],[/可以 (\S+) 步将杀/g,'mate in $1'],[/已经形成 (\S+) 步将杀/g,' has a forced mate in $1'],
  [/弃子 (\d+) 次，其中妙手 (\d+) 次/g,'Sacrifices: $1, brilliant: $2'],[/计算深度 (\d+)/g,'Depth $1 '],[/(\d+) 核同时计算/g,'$1 threads'],[/(\d+) 分钟/g,'$1 min'],[/问题在于(.+?)可以走 /g,'The problem: $1 can play '],[/，之后(.+?)会损失/g,', then $1 loses '],[/最好的回应是 /g,'the best reply is ']];
-var D=('国际象棋=Chess|继续对局=Resume game|开始游戏=Start game|设置=Settings|对局历史=Game history|摆棋=Set up board|观战=Watch bots|返回=Back|机器人对战=Bot vs bot|对战机器人=Play vs bot|机器人思考中…=Bot is thinking…|机器人赢了=the bot wins|机器人超时，你赢了！=Bot ran out of time, you win!|机器人=Bot|引擎=Engine|选项=Options|执棋颜色=Your colour|执白开下=Play as White|执黑开下=Play as Black|执白=Play White|执黑=Play Black|随机=Random|计时器（每方）=Timer (each side)|关闭=Off|允许提示（每局 3 次）=Allow hints (3 per game)|允许悔棋=Allow undo|局势条=Evaluation bar|建议箭头（最好的走法）=Suggestion arrow (best move)|威胁箭头（对方下一步想做什么）=Threat arrows (what the opponent wants)|走法反馈（每步的评价）=Move feedback (rates every move)|建议箭头=Suggestion arrow|威胁箭头=Threat arrows|走法反馈=Move feedback|下棋=Play|棋盘样式=Board style|简约灰=Grey|胡桃木=Walnut|经典绿=Green|海洋蓝=Blue|大理石=Marble|声音开=Sound on|声音关=Sound off|声音=Sound|棋子：=Pieces: |看棋盘=View board|你赢了！=You win!|你输了=You lose|双人对战=Two players|再来一局=Rematch|接受和棋=Accept draw|已提和=Draw offered|提和=Offer draw|白方认输，=White resigned, |黑方认输，=Black resigned, |白方超时，=White ran out of time, |黑方超时，=Black ran out of time, |双方同意和棋，平局=Draw agreed|白方赢了=White wins|黑方赢了=Black wins|新的时间下一局生效=The new time applies to the next game|跟机器人玩=Play a bot|纯引擎，分数自己调。=The pure engine; set the rating yourself.|擅长=Good at |小豆=Bean|贪吃：=Greedy. |刚学棋，看到能吃的子就想吃。=Just learning; grabs whatever it can capture.|阿盾=Shield|防守：=Defence. |稳扎稳打，早早王车易位，把王守得很严。=Solid and patient; castles early and guards its king.|跳跳=Hoppy|用马：=Knights. |最爱跳马，常常用马突然捉双。=Loves its knights and looks for sudden forks.|小火=Blaze|进攻：=Attack. |一有机会就冲向你的王，喜欢将军和弃子。=Rushes at your king; likes checks and sacrifices.|老陈=Old Chen|残局：=Endgames. |喜欢兑子，把局面拖进残局慢慢赢你。=Trades pieces and grinds you down in the endgame.|雪儿=Snow|布局控制：=Positional. |占中心、抢空间，一点一点把你压住。=Takes the centre and space, and slowly squeezes you.|雷哥=Thunder|战术：=Tactics. |计算准，专找捉双、将军这些战术。=Calculates sharply and hunts for forks and checks.|解谜=Puzzles|选关=Levels|上一关=Previous|下一关=Next|重来=Retry|过关！=Solved!|不对，再想想=Not that one, try again|好棋！继续=Good move, keep going|经验值 =XP |（重玩）= (replay)|（一次答对，加成）= (first try bonus)|（用了提示，减半）= (hint used, half)|升级了！现在是 =Level up! You are now level |距离下一级还差 =To the next level: |等级 =Level |将死！=Checkmate!|多个预走=Multiple premoves|预走=Premove|'+
+var D=('国际象棋=Chess|继续对局=Resume game|开始游戏=Start game|设置=Settings|对局历史=Game history|摆棋=Set up board|观战=Watch bots|返回=Back|机器人对战=Bot vs bot|对战机器人=Play vs bot|机器人思考中…=Bot is thinking…|机器人赢了=the bot wins|机器人超时，你赢了！=Bot ran out of time, you win!|机器人=Bot|引擎=Engine|选项=Options|执棋颜色=Your colour|执白开下=Play as White|执黑开下=Play as Black|执白=Play White|执黑=Play Black|随机=Random|计时器（每方）=Timer (each side)|关闭=Off|允许提示（每局 3 次）=Allow hints (3 per game)|允许悔棋=Allow undo|局势条=Evaluation bar|建议箭头（最好的走法）=Suggestion arrow (best move)|威胁箭头（对方下一步想做什么）=Threat arrows (what the opponent wants)|走法反馈（每步的评价）=Move feedback (rates every move)|建议箭头=Suggestion arrow|威胁箭头=Threat arrows|走法反馈=Move feedback|下棋=Play|棋盘样式=Board style|简约灰=Grey|胡桃木=Walnut|经典绿=Green|海洋蓝=Blue|大理石=Marble|声音开=Sound on|声音关=Sound off|声音=Sound|棋子：=Pieces: |看棋盘=View board|你赢了！=You win!|你输了=You lose|双人对战=Two players|再来一局=Rematch|接受和棋=Accept draw|已提和=Draw offered|提和=Offer draw|白方认输，=White resigned, |黑方认输，=Black resigned, |白方超时，=White ran out of time, |黑方超时，=Black ran out of time, |双方同意和棋，平局=Draw agreed|白方赢了=White wins|黑方赢了=Black wins|新的时间下一局生效=The new time applies to the next game|跟机器人玩=Play a bot|纯引擎，分数自己调。=The pure engine; set the rating yourself.|擅长=Good at |小豆=Bean|贪吃：=Greedy. |刚学棋，看到能吃的子就想吃。=Just learning; grabs whatever it can capture.|阿盾=Shield|防守：=Defence. |稳扎稳打，早早王车易位，把王守得很严。=Solid and patient; castles early and guards its king.|跳跳=Hoppy|用马：=Knights. |最爱跳马，常常用马突然捉双。=Loves its knights and looks for sudden forks.|小火=Blaze|进攻：=Attack. |一有机会就冲向你的王，喜欢将军和弃子。=Rushes at your king; likes checks and sacrifices.|老陈=Old Chen|残局：=Endgames. |喜欢兑子，把局面拖进残局慢慢赢你。=Trades pieces and grinds you down in the endgame.|雪儿=Snow|布局控制：=Positional. |占中心、抢空间，一点一点把你压住。=Takes the centre and space, and slowly squeezes you.|雷哥=Thunder|战术：=Tactics. |计算准，专找捉双、将军这些战术。=Calculates sharply and hunts for forks and checks.|解谜=Puzzles|选关=Levels|上一关=Previous|下一关=Next|重来=Retry|过关！=Solved!|不对，再想想=Not that one, try again|好棋！继续=Good move, keep going|经验值 =XP |（重玩）= (replay)|（一次答对，加成）= (first try bonus)|（用了提示，减半）= (hint used, half)|升级了！现在是 =Level up! You are now level |距离下一级还差 =To the next level: |等级 =Level |将死！=Checkmate!|排位模式=Ranked|排位时不能用提示、悔棋、箭头和分析。赢了加分，输了扣分。=No hints, undo, arrows or analysis in ranked games. Win to gain points, lose to drop them.|排位对局进行中，请先下完或认输=A ranked game is in progress; finish it or resign first|继续排位对局=Resume ranked game|开始排位=Play ranked|排位分 =Rating |排位 · =Ranked · |青铜=Bronze|白银=Silver|黄金=Gold|铂金=Platinum|钻石=Diamond|宗师=Grandmaster tier|已经是最高段位=Highest tier reached|最高 =Best |晋级 = Promoted to |降到 = Dropped to |多个预走=Multiple premoves|预走=Premove|'+
 '完整版引擎（超过 100MB，建议用 Wi-Fi）=Full engine (over 100MB, use Wi-Fi)|回主菜单=Main menu|走法记录=Moves|游戏回顾=Game Review|新对局=New game|分析棋盘=Analysis board|打开分析=Open analysis|分析=Analysis|认输=Resign|中止=Abort|悔棋=Undo|撤销=Undo|提示：=Hint: |提示=Hint|取消=Cancel|正在想提示…=Finding a hint…|走第一步开始对局=Make a move to start|再点一次确认=Tap again|你认输了，=You resigned, |超时，但对方子力不足，平局=Timeout, but insufficient material: draw|你超时了，=You ran out of time, |将死，你赢了！=Checkmate, you win!|将死，黑方赢了=Checkmate, Black wins|将死，白方赢了=Checkmate, White wins|将死，=Checkmate, |逼和（无子可动），平局=Stalemate: draw|逼和，平局=Stalemate: draw|50回合规则，平局=50-move rule: draw|同一局面出现三次，平局=Threefold repetition: draw|子力不足，平局=Insufficient material: draw|回合太多，判为平局=Too many moves: draw|将军！=Check! |轮到你走=Your move|'+
 '黑方分数=Black rating|白方分数=White rating|播放速度=Speed|正常=Normal|慢=Slow|快=Fast|妙棋模式（爱弃子，分数不生效）=Brilliant mode (loves sacrifices, ignores rating)|重新开局=Restart|回到回顾=Back to review|回顾=Review|先点上面的棋子，再点棋盘放下。同一个位置再点一次就拿走。=Tap a piece above, then tap the board. Tap again to remove it.|初始摆法=Start position|清空=Clear|复制当前对局=Copy current game|翻转棋盘=Flip board|谁先走=Side to move|白方走棋=White to move|黑方走棋=Black to move|开头=Start|上一步=Previous|下一步=Next|结尾=End|下一个关键步=Next key move|橡皮擦=Eraser|橡皮=Erase|'+
 '刚学会=Beginner|新手=Novice|初级=Elementary|入门=Casual|进阶=Improving|中级=Intermediate|熟练=Skilled|高手+=Strong+|高手=Strong|专家=Expert|特级大师=Grandmaster|大师+=Master+|大师=Master|世界冠军=World champion|超人=Superhuman|满力= full strength|'+
