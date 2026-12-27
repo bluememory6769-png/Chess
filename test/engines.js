@@ -13,6 +13,7 @@ server.listen(8080, async () => {
     const page = await browser.newPage();
     page.on('pageerror', e => { console.log('page error', e.message); failed = true; });
     await page.goto('http://localhost:8080/');
+    await new Promise(r => setTimeout(r, 4000)); // let a first-visit service worker reload finish before touching the page
     await page.evaluate(v => { localStorage.setItem('chessFull', v); sessionStorage.clear(); }, full ? '1' : '0');
     await page.reload();
     await new Promise(r => setTimeout(r, 4000)); // the service worker reloads the page once
