@@ -12,11 +12,11 @@ server.listen(8080, async () => {
   for (const full of [false, true]) {
     const page = await browser.newPage();
     page.on('pageerror', e => { console.log('page error', e.message); failed = true; });
+    // choose the build before any page script runs, then do what a real visit does: load once and let the
+    // service worker reload the page itself (no reload of our own, which could collide with that one)
+    await page.evaluateOnNewDocument(v => localStorage.setItem('chessFull', v), full ? '1' : '0');
     await page.goto('http://localhost:8080/');
-    await new Promise(r => setTimeout(r, 4000)); // let a first-visit service worker reload finish before touching the page
-    await page.evaluate(v => { localStorage.setItem('chessFull', v); sessionStorage.clear(); }, full ? '1' : '0');
-    await page.reload();
-    await new Promise(r => setTimeout(r, 4000)); // the service worker reloads the page once
+    await new Promise(r => setTimeout(r, 8000));
     await page.waitForFunction(() => window.SF && SF.state !== 'loading', { timeout: 300000 });
     const info = await page.evaluate(() => ({ iso: crossOriginIsolated, state: SF.state, note: document.getElementById('sfs').textContent }));
     console.log(JSON.stringify(info));
